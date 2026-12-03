@@ -110,6 +110,10 @@ sequenceDiagram
     Host->>Guest: rg-gameover (song ended)
 ```
 
+In the games site, Rhythm also offers a VS and a Band mode; how the parts are shared out and why
+they are not picked is in
+[Rooms, Matchmaking and Multiplayer Modes](./lobby-multiplayer-modes.md#rhythm-vs-and-band).
+
 ## Visual design principles
 
 - **Dark canvas with neon per-lane colours** — cyan, magenta, yellow, green. High contrast, readable at a glance.
