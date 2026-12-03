@@ -110,6 +110,27 @@ const fromLobby = computed(() => !!route.query.game)
 
 ---
 
+## The room page in the standalone games site
+
+[cnotv/games-lobby](https://github.com/cnotv/games-lobby) builds each game's room page from
+shared pieces. A new game there gets the panel, matchmaking and profiles by using them:
+
+| Concern                                                    | Use                                                                       |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Page frame, rules button, multiplayer panel                | `LobbyLayout`, with `messages` and `local-peer-id` for the unread mark    |
+| Options, Private, join requests, Start, duplicate profiles | `LobbyUIWizard` with `config-fields` and the game's own `matchmaker-room` |
+| Room id                                                    | `useRoomId()`; make a new one only with `createRoomId()`                  |
+| Name, colour, match found, leave                           | `useMultiplayerLobbyHandlers()`, or handlers that do the same             |
+| Player list and chat                                       | `MultiplayerSidebar` in the layout's `sidebar` slot                       |
+
+Pass `needs-others` for a game that cannot be played alone, so its room starts public. The
+session's profile update must change the own list entry as well as broadcast it. The reasons are
+in [Rooms, Matchmaking and Multiplayer Modes](../journey/lobby-multiplayer-modes.md).
+
+![The start page of a game with a join request](/img/lobby/start-page-join-request.webp)
+
+---
+
 ## How the URL routing works
 
 When a user picks a game or joins a room:
