@@ -99,6 +99,7 @@ const reactiveConfig = createReactiveConfig<RigAnimatorConfig>({
   frame: 0,
   fps: DEFAULT_FPS,
   showBoneMarkers: false,
+  boneMarkerSize: 1,
   cameraGroundFeet: true,
   cameraTurnHips: true,
   cameraBendSpine: true,
@@ -554,6 +555,11 @@ watch(
 watch(
   () => reactiveConfig.value.showBoneMarkers,
   (visible) => rig.setMarkersVisible(visible),
+  { immediate: true }
+)
+watch(
+  () => reactiveConfig.value.boneMarkerSize,
+  (size) => rig.setMarkerSize(size),
   { immediate: true }
 )
 watch(

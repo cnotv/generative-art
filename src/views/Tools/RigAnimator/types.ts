@@ -17,6 +17,7 @@ export interface RigAnimatorConfig {
   frame: number
   fps: number
   showBoneMarkers: boolean
+  boneMarkerSize: number
   cameraGroundFeet: boolean
   cameraTurnHips: boolean
   cameraBendSpine: boolean
