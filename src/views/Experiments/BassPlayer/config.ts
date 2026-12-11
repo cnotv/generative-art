@@ -381,7 +381,7 @@ export const PLUCK_FINGERS = ['Index', 'Middle'] as const
 export const PLUCK_FINGER_LANES = [0.011, -0.011]
 export const PLUCK_ALTERNATE_SECONDS = 0.3
 /** How quickly the fretting hand slides to a new fret, per second. */
-export const FRET_HAND_SPEED = 14
+export const FRET_HAND_SPEED = 24
 
 /** Elbow hints, in character heights from the character's own position. */
 export const LEFT_ELBOW_POLE: CoordinateTuple = [0.35, 0.55, -0.25]
