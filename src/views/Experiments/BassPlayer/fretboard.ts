@@ -1,4 +1,4 @@
-import type { FretPosition, SoundingBassNote } from './types'
+import type { Fingering, FretPosition, FrettingFinger, SoundingBassNote } from './types'
 
 const SEMITONES_PER_OCTAVE = 12
 const MIDI_OCTAVE_OFFSET = 1
@@ -26,25 +26,53 @@ export const noteToMidi = (note: unknown): number | null => {
   )
 }
 
-/**
- * Where a bassist stops a note: on the highest string whose open note is not above it, so
- * the hand stays near the nut, and on the lowest string at fret 0 for a note below the tuning.
- * @param midiNote - The note to play
- * @param openStringNotes - Each string's open MIDI note, lowest first
- * @returns The string and fret
- */
-export const fretPositionForNote = (
+const FRETTING_FINGERS: FrettingFinger[] = ['Index', 'Middle', 'Ring', 'Pinky']
+
+const placeOnFreeString = (
+  placed: FretPosition[],
   midiNote: number,
   openStringNotes: readonly number[]
-): FretPosition => {
-  const stringIndex = openStringNotes.reduce(
-    (chosen, openNote, index) => (openNote <= midiNote ? index : chosen),
-    0
-  )
-  return {
-    stringIndex,
-    fret: Math.max(0, Math.round(midiNote - openStringNotes[stringIndex]))
-  }
+): FretPosition[] => {
+  const freeStrings = openStringNotes
+    .map((openNote, stringIndex) => ({ openNote, stringIndex }))
+    .filter(({ stringIndex }) => !placed.some((position) => position.stringIndex === stringIndex))
+  const chosen = freeStrings.findLast(({ openNote }) => openNote <= midiNote) ?? freeStrings[0]
+  if (!chosen) return placed
+  return [
+    ...placed,
+    { stringIndex: chosen.stringIndex, fret: Math.max(0, Math.round(midiNote - chosen.openNote)) }
+  ]
+}
+
+/**
+ * How a bassist frets the notes sounding together. Each note goes on the highest free string
+ * whose open note is not above it, which keeps the hand near the nut; a note below the tuning
+ * is played on the lowest free string, open. The hand then plays one finger per fret: the index
+ * sits on the lowest fretted note and the middle, ring and pinky take the next three frets.
+ * Open strings need no finger, and the hand stays where it was when nothing is fretted.
+ * @param midiNotes - The notes sounding, in any order
+ * @param openStringNotes - Each string's open MIDI note, lowest first
+ * @param previousAnchorFret - Where the index finger was, kept when nothing is fretted
+ * @returns The fret the index finger anchors on, every note's string and fret, and the presses
+ */
+export const fingeringForNotes = (
+  midiNotes: readonly number[],
+  openStringNotes: readonly number[],
+  previousAnchorFret: number
+): Fingering => {
+  const positions = midiNotes
+    .toSorted((first, second) => first - second)
+    .reduce<
+      FretPosition[]
+    >((placed, midiNote) => placeOnFreeString(placed, midiNote, openStringNotes), [])
+  const fretted = positions.filter((position) => position.fret > 0)
+  const anchorFret =
+    fretted.length > 0 ? Math.min(...fretted.map((position) => position.fret)) : previousAnchorFret
+  const presses = fretted.map((position) => ({
+    ...position,
+    finger: FRETTING_FINGERS[Math.min(FRETTING_FINGERS.length - 1, position.fret - anchorFret)]
+  }))
+  return { anchorFret, positions, presses }
 }
 
 /**

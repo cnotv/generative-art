@@ -12,6 +12,20 @@ export type FretPosition = {
   fret: number
 }
 
+export type FrettingFinger = 'Index' | 'Middle' | 'Ring' | 'Pinky'
+
+/** A finger stopping a string at a fret. */
+export type FretPress = FretPosition & { finger: FrettingFinger }
+
+/** How the notes sounding together are fretted. */
+export type Fingering = {
+  /** The fret the index finger sits on; the other fingers take the three above it. */
+  anchorFret: number
+  /** Every sounding note's string and fret, open strings included, lowest note first. */
+  positions: FretPosition[]
+  presses: FretPress[]
+}
+
 /** A bass note sounding now, read off a Strudel hap. */
 export type SoundingBassNote = {
   midiNote: number

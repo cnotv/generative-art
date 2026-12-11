@@ -31,22 +31,59 @@ holds it.
 ```mermaid
 flowchart LR
   A[Strudel drawer: active haps] --> B[Keep the song's bass sound]
-  B --> C[Lowest note sounding]
-  C --> D[String and fret]
-  D --> E[Fret point on the neck]
-  E --> F[Left arm two bone IK]
+  B --> C[Notes sounding together]
+  C --> D[Fingering: string, fret, finger]
+  D --> E[Fingertip points on the neck]
+  E --> F[Left hand solved from the fingertip]
   C --> G[Pluck stroke from note progress]
-  G --> H[Right arm two bone IK]
+  G --> H[Right hand solved from the fingertip]
 ```
 
 The guitar in these songs often doubles the bass riff on the same notes, so pitch alone cannot
 tell the two apart. Each song in the config names the sound its bass is played on, and only
 haps on that sound move the hands.
 
-A note goes on the highest string whose open note is not above it, which keeps the fretting
-hand near the nut the way a player's would. The left wrist eases toward each new fret rather
-than jumping, and the right wrist pulls down through the string at the start of every note and
-rests for the rest of it.
+## Fingering
+
+Each sounding note goes on the highest free string whose open note is not above it, which keeps
+the hand near the nut the way a player's would, and a chord spreads its notes over separate
+strings. The hand then plays one finger per fret: the index sits on the lowest fretted note,
+and the middle, ring and pinky own the three frets above it. A finger with a note presses that
+string at that fret; a finger without one hovers just off the board over its own fret, so the
+whole hand spans the four frets it would really cover. Open strings need no finger.
+
+| Notes                   | Fretted as                               |
+| ----------------------- | ---------------------------------------- |
+| One fretted note        | index on it                              |
+| Root and fifth (F2, C3) | index on the D string, ring two frets up |
+| A note four frets up    | pinky, stretched                         |
+| Open string             | no press; the hand stays where it was    |
+
+The plucking hand alternates index and middle, one note each. The plucking fingertip sweeps
+across its string at the start of the note and comes to rest past it, toward the thumb.
+
+## Solving from the fingertip
+
+Two bone inverse kinematics only rotates the shoulder and elbow to put a wrist somewhere. A
+fingertip is three more joints away, so the hand is solved in rounds: solve the arm for a wrist
+guess, turn the hand, measure where the playing fingertip actually landed, and move the wrist
+target by the miss. The correction carries over to the next frame, so three rounds a frame are
+enough for the fingertip to land within a hair of its point.
+
+Two things made the first version look wrong while its numbers looked perfect.
+
+- **Aiming the fingers inside the rounds.** Each finger is aimed at its own point by turning its
+  knuckle, and doing that before measuring let the finger absorb the whole miss. The wrist never
+  moved, so the fingertip sat exactly on the string while the hand floated in front of the neck
+  and reached back to it. The fingers are now aimed once, after the wrist has settled with them
+  still in their resting curl.
+- **The hand's roll was free.** Pointing the hand one way still leaves it free to spin about
+  that direction, and the back of the fretting hand ended up facing the audience. The roll is now
+  set from the way the resting fingers actually curl, read off the middle finger, rather than
+  from an assumed palm side: the fretting fingers have to curl forward onto the board from under
+  the neck, the plucking fingers into the bass top.
+
+![Close-up of the fretting hand: fingers come up from behind the neck and press the strings between the frets](/img/bass-player/fretting.webp)
 
 ## The bass hangs on the spine
 

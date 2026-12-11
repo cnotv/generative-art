@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   fretDistanceFromNut,
-  fretPositionForNote,
+  fingeringForNotes,
   noteToMidi,
   readSoundingBassNotes
 } from './fretboard'
@@ -26,17 +26,54 @@ describe('noteToMidi', () => {
   })
 })
 
-describe('fretPositionForNote', () => {
-  it('plays an open string at fret 0', () => {
-    expect(fretPositionForNote(33, STANDARD_TUNING)).toEqual({ stringIndex: 1, fret: 0 })
+describe('fingeringForNotes', () => {
+  it.each([
+    ['an open string', [33], { stringIndex: 1, fret: 0 }],
+    ['the highest string the note reaches', [41], { stringIndex: 2, fret: 3 }],
+    ['a note below the tuning, open on the low string', [26], { stringIndex: 0, fret: 0 }]
+  ])('places %s', (_, midiNotes, position) => {
+    expect(fingeringForNotes(midiNotes, STANDARD_TUNING, 1).positions).toEqual([position])
   })
 
-  it('stays on the highest string the note reaches', () => {
-    expect(fretPositionForNote(41, STANDARD_TUNING)).toEqual({ stringIndex: 2, fret: 3 })
+  it('needs no finger for an open string and keeps the hand where it was', () => {
+    const fingering = fingeringForNotes([33], STANDARD_TUNING, 5)
+
+    expect(fingering.presses).toEqual([])
+    expect(fingering.anchorFret).toBe(5)
   })
 
-  it('clamps a note below the tuning to the open low string', () => {
-    expect(fretPositionForNote(26, STANDARD_TUNING)).toEqual({ stringIndex: 0, fret: 0 })
+  it('anchors the index on a single fretted note', () => {
+    expect(fingeringForNotes([41], STANDARD_TUNING, 1)).toEqual({
+      anchorFret: 3,
+      positions: [{ stringIndex: 2, fret: 3 }],
+      presses: [{ stringIndex: 2, fret: 3, finger: 'Index' }]
+    })
+  })
+
+  it('frets a power chord one finger per fret, each note on its own string', () => {
+    const fingering = fingeringForNotes([48, 41], STANDARD_TUNING, 1)
+
+    expect(fingering.anchorFret).toBe(3)
+    expect(fingering.presses).toEqual([
+      { stringIndex: 2, fret: 3, finger: 'Index' },
+      { stringIndex: 3, fret: 5, finger: 'Ring' }
+    ])
+  })
+
+  it('lets a chord note ring open when its string is free', () => {
+    const { positions, presses } = fingeringForNotes([38, 45], STANDARD_TUNING, 1)
+
+    expect(positions).toEqual([
+      { stringIndex: 2, fret: 0 },
+      { stringIndex: 3, fret: 2 }
+    ])
+    expect(presses).toEqual([{ stringIndex: 3, fret: 2, finger: 'Index' }])
+  })
+
+  it('stretches the pinky to a fret beyond its reach', () => {
+    const { presses } = fingeringForNotes([34, 48], STANDARD_TUNING, 1)
+
+    expect(presses.map(({ finger }) => finger)).toEqual(['Index', 'Pinky'])
   })
 })
 

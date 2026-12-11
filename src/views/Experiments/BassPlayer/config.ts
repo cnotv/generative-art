@@ -88,15 +88,40 @@ export const BASS_NECK_YAW = -0.15
 export const BASS_HOLD_BONE = 'mixamorigSpine'
 
 /**
- * Where the wrists sit relative to the point they play, in the bass's own unit: the fretting
- * wrist hangs behind and below the neck, the plucking wrist rests above the strings.
+ * First guesses for where each wrist sits relative to the fingertip that plays, in the bass's
+ * own unit: the fretting wrist hangs behind and below the neck, the plucking wrist rests above
+ * the strings. The solver refines them every frame until the fingertip lands on its point.
  */
 export const FRET_WRIST_OFFSET: CoordinateTuple = [-0.02, -0.07, -0.03]
 export const PLUCK_WRIST_OFFSET: CoordinateTuple = [0.04, 0.09, 0.05]
-/** How far a pluck pulls the plucking wrist down through the strings, in the bass's unit. */
-export const PLUCK_DEPTH = 0.025
-/** How much of a note the pluck stroke takes before the hand rests again. */
+/** How far the wrist may drift from its first guess before the target counts as out of reach. */
+export const WRIST_OFFSET_LIMIT = 0.3
+/** Arm solve and fingertip measure rounds per frame; the wrist correction carries over frames. */
+export const FINGERTIP_SOLVE_ROUNDS = 3
+
+/**
+ * Which way the back of each hand points, from wrist to knuckles, in the bass's own space:
+ * the fretting hand comes up from under the neck, the plucking hand hangs down over the strings.
+ */
+export const FRET_HAND_DIRECTION: CoordinateTuple = [0, 1, 0.5]
+export const PLUCK_HAND_DIRECTION: CoordinateTuple = [0.2, -1, -0.3]
+/**
+ * Which way each hand's resting fingers curl, in the bass's own space: the fretting fingers come
+ * up from under the neck and curl forward onto the board, the plucking fingers curl into the bass top.
+ */
+export const FRET_CURL_DIRECTION: CoordinateTuple = [0, -0.45, 0.9]
+export const PLUCK_CURL_DIRECTION: CoordinateTuple = [0, 0, -1]
+export const HAND_DIRECTION_BONE = 'Middle1'
+export const HAND_DIRECTION_BONE_FINGER = 'Middle'
+
+/** How far an idle fretting fingertip hovers off the board, in the bass's unit. */
+export const FRET_HOVER_LIFT = 0.015
+/** How far the plucking fingertip sweeps across its string, either side, in the bass's unit. */
+export const PLUCK_DEPTH = 0.012
+/** How much of a note the pluck stroke takes before the finger rests on the next string. */
 export const PLUCK_STROKE_FRACTION = 0.35
+/** Bassists alternate two fingers, one note each. */
+export const PLUCK_FINGERS = ['Index', 'Middle'] as const
 /** How quickly the fretting hand slides to a new fret, per second. */
 export const FRET_HAND_SPEED = 14
 
@@ -122,7 +147,7 @@ export const FRET_HAND_POSE: HandPoseDefinition = {
   pinky: [0.9, 0.8, 0.5]
 }
 export const PLUCK_HAND_POSE: HandPoseDefinition = {
-  thumb: [0.3, 0.2, 0.1],
+  thumb: [0.7, 0.6, 0.5],
   index: [0.4, 0.4, 0.2],
   middle: [0.4, 0.4, 0.2],
   ring: [1.2, 1.1, 0.9],
