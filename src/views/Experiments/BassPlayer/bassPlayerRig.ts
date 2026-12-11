@@ -22,6 +22,7 @@ import {
   FRET_PRESS_LIFT,
   FRET_REST_LIFT,
   FRET_KNUCKLE_LINE,
+  FRET_WRIST_BEND_LIMIT,
   FRET_KNUCKLE_SPACING,
   FRET_WRIST_OFFSET,
   HAND_DIRECTION_BONE,
@@ -179,6 +180,12 @@ type HandSolverOptions = {
   curlDirection: THREE.Vector3
   wristOffset: THREE.Vector3
   restQuaternions: Map<string, THREE.Quaternion>
+  /**
+   * The most the wrist may bend, in radians, between the forearm's line and the hand's. A hand
+   * turned further than this from where the arm points reads as a step at the wrist; the hand
+   * is eased back toward the forearm's line instead, so the two make one gentle arch.
+   */
+  maxWristBend?: number
   /** Whether each finger's curl is scaled until its tip reaches its point, not just aimed at it. */
   fitsCurl?: boolean
   /**
@@ -208,7 +215,8 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
     wristOffset,
     knuckleLine,
     restQuaternions,
-    fitsCurl
+    fitsCurl,
+    maxWristBend
   } = options
   const arm = findChain(model, handBoneName)
   const directionBone = findBone(model, `mixamorig${side}Hand${HAND_DIRECTION_BONE}`)
@@ -230,10 +238,26 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
   const landingPoint = new THREE.Vector3()
   const fitCurl = createFingerCurlFitter()
 
+  const forearmDirection = new THREE.Vector3()
+  const forearmEnd = new THREE.Vector3()
+  const bendAxis = new THREE.Vector3()
+
+  /** Pulls the hand's direction in toward the forearm's line until the wrist bends no more than allowed. */
+  const limitWristBend = (): void => {
+    if (maxWristBend === undefined) return
+    arm.mid.getWorldPosition(forearmDirection)
+    forearmDirection.subVectors(arm.end.getWorldPosition(forearmEnd), forearmDirection).normalize()
+    if (desiredDirection.angleTo(forearmDirection) <= maxWristBend) return
+    bendAxis.crossVectors(forearmDirection, desiredDirection).normalize()
+    desiredDirection.copy(forearmDirection).applyAxisAngle(bendAxis, maxWristBend)
+  }
+
   /** Points the fingers' way on the bass, then rolls the hand until they curl the right way. */
   const turnHand = (): void => {
+    desiredDirection.copy(handDirection).transformDirection(bass.group.matrixWorld)
+    limitWristBend()
     aimHand(
-      desiredDirection.copy(handDirection).transformDirection(bass.group.matrixWorld),
+      desiredDirection,
       desiredCurl.copy(curlDirection).transformDirection(bass.group.matrixWorld)
     )
   }
@@ -330,6 +354,7 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
     curlDirection: new THREE.Vector3(...FRET_CURL_DIRECTION).normalize(),
     wristOffset: new THREE.Vector3(...FRET_WRIST_OFFSET),
     knuckleLine: FRET_KNUCKLE_LINE,
+    maxWristBend: FRET_WRIST_BEND_LIMIT,
     fitsCurl: true
   })
   const pluckHand = createHandSolver({

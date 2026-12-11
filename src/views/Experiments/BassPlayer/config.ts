@@ -323,6 +323,12 @@ export const PLUCK_WRIST_OFFSET: CoordinateTuple = [0.04, 0.09, 0.05]
  * high strings and floats in front of the board on the low ones.
  */
 export const FRET_KNUCKLE_LINE = { y: -0.032, z: 0.026 }
+/**
+ * The most the fretting wrist may bend, in radians: about 35 degrees, so the forearm and the
+ * hand read as one gentle arch. The hand's own direction above is what the fingers want, and
+ * the arm cannot always give it.
+ */
+export const FRET_WRIST_BEND_LIMIT = 0.6
 /** How far the wrist may drift from its first guess before the target counts as out of reach. */
 export const WRIST_OFFSET_LIMIT = 0.3
 /** Arm solve and fingertip measure rounds per frame; the wrist correction carries over frames. */

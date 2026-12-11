@@ -159,6 +159,12 @@ knuckle's distance to the string. Idle fingers rest over their own
 knuckles, about a finger's width apart, rather than a whole fret apart: reaching a fret per
 finger laid them along the neck and stretched the skin into something that no longer read as
 a hand. The knuckles themselves run along a fixed line just under the
+
+The wrist needed the same care. The arm arrives from behind the neck while the fingers want to
+point across it, so the hand was turned about 80 degrees from the forearm and the join read as a
+step. The hand's direction is now eased back toward the forearm's line until the wrist bends no
+more than about 35 degrees, which makes the forearm and the hand one gentle arch. The knuckles
+still land on their line under the neck, because the solver moves the wrist to make them.
 neck's lower edge, whichever string is played, as the videos show, rather than at an offset from
 each note, which dropped the hand far below the neck on the high strings.
 
