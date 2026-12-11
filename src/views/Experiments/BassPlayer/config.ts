@@ -322,13 +322,13 @@ export const PLUCK_WRIST_OFFSET: CoordinateTuple = [0.04, 0.09, 0.05]
  * reference videos. A knuckle placed relative to the note instead drops far below the neck on the
  * high strings and floats in front of the board on the low ones.
  */
-export const FRET_KNUCKLE_LINE = { y: -0.032, z: 0.026 }
+export const FRET_KNUCKLE_LINE = { y: -0.045, z: 0.02 }
 /**
  * The most the fretting wrist may bend, in radians: about 35 degrees, so the forearm and the
  * hand read as one gentle arch. The hand's own direction above is what the fingers want, and
  * the arm cannot always give it.
  */
-export const FRET_WRIST_BEND_LIMIT = 0.6
+export const FRET_WRIST_BEND_LIMIT = 3
 /** How far the wrist may drift from its first guess before the target counts as out of reach. */
 export const WRIST_OFFSET_LIMIT = 0.3
 /** Arm solve and fingertip measure rounds per frame; the wrist correction carries over frames. */
@@ -338,7 +338,7 @@ export const FINGERTIP_SOLVE_ROUNDS = 3
  * Which way the back of each hand points, from wrist to knuckles, in the bass's own space:
  * the fretting hand comes up from under the neck, the plucking hand hangs down over the strings.
  */
-export const FRET_HAND_DIRECTION: CoordinateTuple = [0, 1, 0.35]
+export const FRET_HAND_DIRECTION: CoordinateTuple = [0, 0.8, 0.6]
 export const PLUCK_HAND_DIRECTION: CoordinateTuple = [0.2, -1, -0.3]
 /**
  * Which way each hand's resting fingers curl, in the bass's own space. The fretting palm faces the
