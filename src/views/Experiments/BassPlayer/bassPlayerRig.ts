@@ -28,8 +28,10 @@ import {
   LEFT_ELBOW_POLE,
   LEFT_HAND_BONE,
   NECK_BONE,
-  NOD_FOLLOW_SPEED,
-  NOD_RELEASE_SPEED,
+  NOD_DAMPING_RATIO,
+  NOD_FREQUENCY,
+  NOD_FULL_SWING_SECONDS,
+  NOD_MAX_STEP,
   OPEN_STRING_NOTES,
   PLUCK_DEPTH,
   PLUCK_FINGERS,
@@ -55,6 +57,22 @@ const HAND_DIGITS: HandDigit[] = [...FINGER_NAMES, 'Thumb']
 /** The thumb sits behind the middle finger, one fret above the anchor. */
 const THUMB_FRET_SLOT = 1
 const FINGER_TIP_JOINT = 4
+const NOD_ANGULAR_FREQUENCY = 2 * Math.PI * NOD_FREQUENCY
+const NOD_STIFFNESS = NOD_ANGULAR_FREQUENCY ** 2
+const NOD_DAMPING = 2 * NOD_DAMPING_RATIO * NOD_ANGULAR_FREQUENCY
+/**
+ * How far a damped spring swings for each unit of velocity it is kicked with, so an accent of 1
+ * peaks at a full nod whatever the frequency and damping.
+ */
+const NOD_PEAK_PER_VELOCITY = (() => {
+  const dampedShare = Math.sqrt(1 - NOD_DAMPING_RATIO ** 2)
+  const peakPhase = Math.atan(dampedShare / NOD_DAMPING_RATIO)
+  return (
+    (Math.exp((-NOD_DAMPING_RATIO * peakPhase) / dampedShare) * Math.sin(peakPhase)) /
+    (NOD_ANGULAR_FREQUENCY * dampedShare)
+  )
+})()
+const NOD_LIMIT = 1.2
 const FINGER_LAST_JOINT = 3
 
 const findBone = (model: THREE.Object3D, name: string): THREE.Bone => {
@@ -235,9 +253,10 @@ export type BassPlayerRig = {
   /**
    * Poses the character for one frame.
    * @param notes - The bass notes sounding, lowest first
+   * @param accent - How hard the whole mix hit since the last frame, from 0 to 1
    * @param delta - Seconds since the last frame
    */
-  update: (notes: readonly SoundingBassNote[], delta: number) => void
+  update: (notes: readonly SoundingBassNote[], accent: number, delta: number) => void
 }
 
 const pluckSweep = (progress: number): number =>
@@ -247,7 +266,7 @@ const pluckSweep = (progress: number): number =>
  * Straps the bass to a Mixamo character and drives its skeleton from the notes. The left hand
  * frets one finger per fret, each pressing fingertip on its own string at its fret; the right
  * hand alternates index and middle, each stroke sweeping the fingertip across the string; the
- * head and upper spine nod on every bass note, so they follow the bass line's rhythm.
+ * head and upper spine nod to the whole mix, hardest on the kick.
  * @param model - The character, in the scene at its final scale
  * @param bass - The bass it plays
  * @returns The rig to update every frame
@@ -305,20 +324,31 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
   let pluckedString = 0
   let strokeCount = 0
   let previousProgress = 1
-  let accent = 0
   let nod = 0
+  let nodVelocity = 0
+  let secondsSinceAccent = NOD_FULL_SWING_SECONDS
 
   bass.fretPoint({ stringIndex: 0, fret: fingering.anchorFret }, fretLead.point)
 
   /**
-   * Each note onset kicks the accent to full and it fades until the next; the nod chases the
-   * accent rather than jumping to it, so a fast run reads as a groove, not a twitch.
-   * @param isOnset - Whether a new bass note started this frame
+   * The mix's accent kicks a damped spring, which swings the head down and lets it settle back:
+   * a smooth, harmonic nod, strongest on the kick and shorter when the hits come close together.
+   * @param accent - How hard the mix hit since the last frame, from 0 to 1
    * @param delta - Seconds since the last frame
    */
-  const nodToNotes = (isOnset: boolean, delta: number): void => {
-    accent = isOnset ? 1 : accent * Math.exp(-NOD_RELEASE_SPEED * delta)
-    nod += (accent - nod) * (1 - Math.exp(-NOD_FOLLOW_SPEED * delta))
+  const nodToAudio = (accent: number, delta: number): void => {
+    secondsSinceAccent += delta
+    if (accent > 0) {
+      nodVelocity +=
+        (accent * Math.min(1, secondsSinceAccent / NOD_FULL_SWING_SECONDS)) / NOD_PEAK_PER_VELOCITY
+      secondsSinceAccent = 0
+    }
+    const steps = Math.ceil(delta / NOD_MAX_STEP)
+    Array.from({ length: steps }).forEach(() => {
+      const step = delta / steps
+      nodVelocity += (-NOD_STIFFNESS * nod - NOD_DAMPING * nodVelocity) * step
+      nod = Math.min(NOD_LIMIT, Math.max(-NOD_LIMIT, nod + nodVelocity * step))
+    })
     neck.quaternion.copy(neckRest).multiply(beatTurn.setFromAxisAngle(X_AXIS, HEAD_NOD_ANGLE * nod))
     spine.quaternion
       .copy(spineRest)
@@ -382,11 +412,11 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
     pluckHand.place(pluckTargets[pluckingSlot], pluckTargets)
   }
 
-  const update = (notes: readonly SoundingBassNote[], delta: number): void => {
+  const update = (notes: readonly SoundingBassNote[], accent: number, delta: number): void => {
     const [note] = notes
     const isOnset = note !== undefined && note.progress < previousProgress
     previousProgress = note ? note.progress : 1
-    nodToNotes(isOnset, delta)
+    nodToAudio(accent, delta)
     if (note) {
       fingering = fingeringForNotes(
         notes.map(({ midiNote }) => midiNote),

@@ -3,6 +3,7 @@ import {
   fretDistanceFromNut,
   fingeringForNotes,
   noteToMidi,
+  readAudioAccent,
   readSoundingBassNotes
 } from './fretboard'
 
@@ -92,5 +93,59 @@ describe('readSoundingBassNotes', () => {
     expect(readSoundingBassNotes([bassHap, guitarHap, null], 1.25, 'fuzzbass')).toEqual([
       { midiNote: 38, progress: 0.5 }
     ])
+  })
+})
+
+describe('readAudioAccent', () => {
+  const hap = (s: string, begin: number, end: number) => ({
+    value: { s },
+    whole: { begin, end }
+  })
+
+  it.each([
+    ['a kick that just started', [hap('bd', 1, 1.0625)], 1],
+    ['a sampled kit kick', [hap('linndrum_bd', 1, 1.25)], 1],
+    ['a snare that just started', [hap('sd', 1, 1.25)], 0.35],
+    ['a kick that began before the last frame', [hap('bd', 0.9, 1.15)], 0],
+    [
+      'a kick and a snare together, the strongest wins',
+      [hap('sd', 1, 1.25), hap('bd', 1, 1.25)],
+      1
+    ],
+    ['nothing playing', [], 0]
+  ])('weighs %s', (_label, haps, expected) => {
+    // Arrange
+    const countedUntil = 0.99
+    const cycle = 1.01
+
+    // Act
+    const { accent } = readAudioAccent(haps, countedUntil, cycle)
+
+    // Assert
+    expect(accent).toBeCloseTo(expected)
+  })
+
+  it('counts a kick reported a frame late, once', () => {
+    // Arrange
+    const kick = [hap('bd', 1, 1.25)]
+
+    // Act
+    const late = readAudioAccent(kick, 0.99, 1.02)
+    const again = readAudioAccent(kick, late.countedUntil, 1.04)
+
+    // Assert
+    expect(late).toEqual({ accent: 1, countedUntil: 1 })
+    expect(again.accent).toBe(0)
+  })
+
+  it('ignores a sound that started too long ago to nod to', () => {
+    // Arrange
+    const kick = [hap('bd', 1, 1.25)]
+
+    // Act
+    const { accent } = readAudioAccent(kick, 0, 1.2)
+
+    // Assert
+    expect(accent).toBe(0)
   })
 })

@@ -1,10 +1,18 @@
-import type { Fingering, FretPosition, FrettingFinger, SoundingBassNote } from './types'
+import { ACCENT_LATE_WINDOW_CYCLES, KICK_ACCENT, OTHER_ACCENT } from './config'
+import type {
+  AudioAccent,
+  Fingering,
+  FretPosition,
+  FrettingFinger,
+  SoundingBassNote
+} from './types'
 
 const SEMITONES_PER_OCTAVE = 12
 const MIDI_OCTAVE_OFFSET = 1
 const NOTE_LETTER_SEMITONES: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
 const NOTE_NAME_PATTERN = /^([a-g])([#bs])?(-?\d+)?$/i
 const DEFAULT_OCTAVE = 3
+const KICK_SOUND_PATTERN = /(?:^|_)bd$|kick/i
 
 /**
  * Reads a Strudel note, either a MIDI number or a name such as `d2`, `bb1` or `f#3`.
@@ -116,3 +124,44 @@ export const readSoundingBassNotes = (
       return [{ midiNote, progress: Math.min(1, Math.max(0, (cycle - begin) / (end - begin))) }]
     })
     .toSorted((first, second) => first.midiNote - second.midiNote)
+
+const accentOfHap = (hap: StrudelHapShape): number => {
+  const sound = String(hap.value?.s ?? '').split(':')[0]
+  return KICK_SOUND_PATTERN.test(sound) ? KICK_ACCENT : OTHER_ACCENT
+}
+
+/**
+ * How hard the whole mix hits: the strongest sound that started since the last one counted, the
+ * kick weighted above the rest. A hap's own gain is left out: songs scale whole stacks down to
+ * mix them, so it says little about how hard a hit lands. Strudel reports haps on its own frame, which can land after
+ * ours, so a sound is matched by its start against the last start counted, not against our last
+ * frame, and one that started too long ago is ignored rather than counted late.
+ * @param haps - The haps the Strudel drawer reports as active, from every instrument
+ * @param countedUntil - The latest start already counted, in cycles
+ * @param cycle - The playback position now, in cycles
+ * @returns The accent, from 0 for nothing new to 1 for a full kick, and the latest start
+ * now counted
+ */
+export const readAudioAccent = (
+  haps: readonly unknown[],
+  countedUntil: number,
+  cycle: number
+): AudioAccent =>
+  haps
+    .filter(isHapShape)
+    .filter((hap) => {
+      const begin = Number(hap.whole?.begin)
+      return (
+        begin > countedUntil &&
+        begin <= cycle &&
+        begin > cycle - ACCENT_LATE_WINDOW_CYCLES &&
+        Number(hap.whole?.end) > begin
+      )
+    })
+    .reduce(
+      (strongest, hap) => ({
+        accent: Math.max(strongest.accent, accentOfHap(hap)),
+        countedUntil: Math.max(strongest.countedUntil, Number(hap.whole?.begin))
+      }),
+      { accent: 0, countedUntil }
+    )

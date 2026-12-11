@@ -13,7 +13,7 @@ import { useSceneViewStore } from '@/stores/sceneView'
 import LoadingOverlay from '@/components/LoadingOverlay.vue'
 import { buildBassModel } from './bassModel'
 import { createBassPlayerRig } from './bassPlayerRig'
-import { readSoundingBassNotes } from './fretboard'
+import { readAudioAccent, readSoundingBassNotes } from './fretboard'
 import {
   BASS_SONGS,
   CHARACTER_MODEL_PATH,
@@ -124,6 +124,7 @@ onMounted(async () => {
       const bass = buildBassModel()
       const rig = createBassPlayerRig(character, bass)
       const timelineManager = createTimelineManager()
+      let accentCountedUntil = 0
       timelineManager.addAction({
         name: 'Play bass',
         category: 'animation',
@@ -132,7 +133,13 @@ onMounted(async () => {
           const cycle = isPlaying && playback ? playback.readPosition().cycle : 0
           const notes =
             song && isPlaying ? readSoundingBassNotes(activeHaps, cycle, song.bassSound) : []
-          rig.update(notes, getDelta())
+          const { accent, countedUntil } = readAudioAccent(
+            isPlaying ? activeHaps : [],
+            Math.min(accentCountedUntil, cycle),
+            cycle
+          )
+          accentCountedUntil = countedUntil
+          rig.update(notes, accent, getDelta())
         }
       })
       animate({ timeline: timelineManager })

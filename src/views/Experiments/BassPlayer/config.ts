@@ -150,15 +150,27 @@ export const RIGHT_HAND_BONE = 'mixamorigRightHand'
 export const NECK_BONE = 'mixamorigNeck'
 export const SPINE_BONE = 'mixamorigSpine1'
 
-/** Head nod and body sway at the peak of a bass note's accent, in radians. */
-export const HEAD_NOD_ANGLE = 0.18
+/** Head nod and body sway at the peak of a full accent, in radians. */
+export const HEAD_NOD_ANGLE = 0.16
 export const SPINE_SWAY_ANGLE = 0.04
+/** How hard each sound in the mix pushes the nod: the kick leads, everything else nudges. */
+export const KICK_ACCENT = 1
+export const OTHER_ACCENT = 0.35
 /**
- * How the accent of each bass note fades, and how fast the head follows it, per second: every
- * note kicks the nod, so the head moves with the bass line's own rhythm, rests included.
+ * Seconds between two accents that leave time for a full nod; hits closer together each get a
+ * shorter one, so a busy groove bobs lightly instead of jerking.
  */
-export const NOD_RELEASE_SPEED = 5
-export const NOD_FOLLOW_SPEED = 30
+export const NOD_FULL_SWING_SECONDS = 0.3
+/** A sound that started longer ago than this, in cycles, is too late to nod to. */
+export const ACCENT_LATE_WINDOW_CYCLES = 0.05
+/**
+ * The nod is a damped spring the accents push, so the head swings and settles smoothly rather
+ * than snapping: its natural frequency in hertz and its damping ratio (below 1 swings a little).
+ */
+export const NOD_FREQUENCY = 2.2
+export const NOD_DAMPING_RATIO = 0.75
+/** The longest time step the spring takes at once, in seconds, so a slow frame cannot fling it. */
+export const NOD_MAX_STEP = 1 / 30
 
 /** The fretting hand closes round the neck; the plucking hand points two fingers. */
 export const FRET_HAND_POSE: HandPoseDefinition = {

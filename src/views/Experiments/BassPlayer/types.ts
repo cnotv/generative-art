@@ -57,3 +57,6 @@ export type BassModel = {
   thumbPoint: (fret: number, target: THREE.Vector3) => THREE.Vector3
   dispose: () => void
 }
+
+/** How hard the mix hit, and the latest sound start counted toward it, in cycles. */
+export type AudioAccent = { accent: number; countedUntil: number }

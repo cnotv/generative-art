@@ -101,10 +101,17 @@ the body. It first hung from the lowest spine bone, below the one that sways wit
 shoulders then moved while the bass stayed put, and the arms stretched and twisted to follow. The arms are solved
 every frame with the rig package's two bone inverse kinematics, which only rotates the shoulder
 and elbow, against targets expressed in the bass's own space. Because the targets move with
-the bass, the head nod and upper spine sway never pull the hands off the strings. Both follow the bass
-line itself rather than a fixed beat loop: every note onset kicks an accent that fades until the
-next one, and the head chases that accent, so a busy funk line bobs the head busily and a held
-note or a rest lets it settle.
+the bass, the head nod and upper spine sway never pull the hands off the strings. Both follow the whole mix
+rather than a fixed beat loop. Every sound that starts kicks a damped spring, the kick hardest
+and everything else lightly, and the spring swings the head down and lets it settle, so the nod
+is smooth rather than snapped. Hits that come close together each get a shorter swing, since
+there is no time for a full one.
+
+Two things made the first spring barely move. Strudel reports its haps on its own frame, which
+can land after ours, so a kick checked against our last frame was often already behind it and
+never counted; a sound is now matched against the last start counted instead. And songs scale
+whole stacks down with gain to mix them, so a hap's gain said nothing about how hard it hit and
+shrank every kick to a quarter; gain is now ignored.
 
 The first placement looked right from the front and wrong from the side: the neck swung so far
 forward that the fretting arm was fully stretched out at the audience. The front view cannot
