@@ -42,7 +42,8 @@ import {
   SETUP_CONFIG,
   SONG_QUERY,
   STAGE_FADE,
-  VIEW_TARGET
+  VIEW_TARGET,
+  WAITING_SIGNAL_PREFERENCE
 } from './config'
 
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -130,6 +131,13 @@ const isOnStage = (member: BandMember): boolean => {
   const song = currentSong()
   return Boolean(song && reactiveConfig.value[member] && membersOf(song).includes(member))
 }
+
+/**
+ * The one player who signals to wait while the song loads: the first on stage in the order of
+ * preference.
+ * @returns The member, or nothing when no string player is on stage
+ */
+const signalingMember = (): BandMember | undefined => WAITING_SIGNAL_PREFERENCE.find(isOnStage)
 
 /**
  * The controls: the song, a checkbox for every member the song has a part for, play and stop.
@@ -307,6 +315,7 @@ onMounted(async () => {
           const drums = readDrumHits(haps, Math.min(drumsCountedUntil, cycle), cycle)
           drumsCountedUntil = drums.countedUntil
           const delta = getDelta()
+          const signaler = signalingMember()
           stageLamps.update(delta)
           players.forEach(({ member, character, extras, drummer, strings }) => {
             const onStage = isOnStage(member)
@@ -324,7 +333,12 @@ onMounted(async () => {
             )
             accentsCountedUntil.set(member, countedUntil)
             drummer?.update(drums.hits, accent, delta)
-            strings?.update(readSoundingNotes(haps, cycle, ownSounds), accent, delta, isLoadingSong)
+            strings?.update(
+              readSoundingNotes(haps, cycle, ownSounds),
+              accent,
+              delta,
+              isLoadingSong && member === signaler
+            )
           })
         }
       })

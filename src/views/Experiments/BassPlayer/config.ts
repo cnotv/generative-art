@@ -672,6 +672,8 @@ export const WAITING_EAR_HAND_POSE: HandPoseDefinition = {
 }
 /** How quickly the character eases into the waiting pose and back to playing, per second. */
 export const WAITING_BLEND_SPEED = 4
+/** Who holds up the stop hand while a song loads: the first of these on stage, and only them. */
+export const WAITING_SIGNAL_PREFERENCE: BandMember[] = ['bass', 'guitar1', 'guitar2']
 
 /**
  * Which kit piece each drum sound belongs to, by its name without a kit prefix: `bd`,
