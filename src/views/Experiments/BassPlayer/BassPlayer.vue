@@ -144,7 +144,9 @@ onMounted(async () => {
             cycle
           )
           accentCountedUntil = countedUntil
-          rig.update(notes, accent, getDelta())
+          const delta = getDelta()
+          stageLamps.update(delta)
+          rig.update(notes, accent, delta)
         }
       })
       animate({ timeline: timelineManager })

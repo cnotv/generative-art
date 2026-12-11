@@ -15,20 +15,14 @@ export const SETUP_CONFIG: SetupConfig = {
   ground: { size: 60, color: 0x4a4458, position: [0, 0, 0] },
   sky: false,
   lights: {
-    ambient: { color: 0xe8e0f4, intensity: 1.3 },
+    ambient: { color: 0xe8e0f4, intensity: 0.4 },
     environment: { intensity: 0.5 },
     directional: {
       color: 0xffe9d6,
-      intensity: 2,
+      intensity: 0.5,
       position: [5, 12, 9],
-      castShadow: true,
-      // A tight shadow frustum round the player, so the whole 4096 map covers a few units.
-      shadow: {
-        mapSize: { width: 4096, height: 4096 },
-        camera: { near: 5, far: 30, left: -4, right: 4, top: 8, bottom: -2 },
-        radius: 4,
-        bias: -0.0002
-      }
+      // A dim fill only: the shadows come from the stage lamps themselves.
+      castShadow: false
     }
   }
 }
@@ -37,22 +31,92 @@ export const SETUP_CONFIG: SetupConfig = {
 export const STAGE_FADE = { color: 0x2b2838, near: 11, far: 26 }
 
 /**
- * A truss of stage lamps behind the player, each with a soft beam falling toward the stage, in
- * pastel gels. Positions are in world units; the beams aim at the floor in front of them.
+ * The stage lamps, each a real spotlight with its own model: a row on a truss behind the player
+ * and two on a truss above the audience, whose beams are hidden because they would fill the view
+ * between the camera and the player; their light still shines. Every lamp sweeps on its own path, x and z in world
+ * units at its own speeds in radians a second, so no two move together. A few cast shadows,
+ * which keeps the shadow maps within what the GPU can sample at once.
  */
-export const STAGE_LAMPS = {
-  y: 9,
-  z: -7,
-  xs: [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5],
-  colors: [0xf4b8c8, 0xb8d4f4, 0xf6e2a8, 0xc4b8f4, 0xa8e6d0, 0xf4c8a8],
+export const STAGE_LAMPS = [
+  {
+    position: [-7.5, 9, -7],
+    color: 0xf4b8c8,
+    castShadow: false,
+    showBeam: true,
+    speed: [0.31, 0.43],
+    phase: 0
+  },
+  {
+    position: [-4.5, 9, -7],
+    color: 0xb8d4f4,
+    castShadow: true,
+    showBeam: true,
+    speed: [0.23, 0.37],
+    phase: 1.3
+  },
+  {
+    position: [-1.5, 9, -7],
+    color: 0xf6e2a8,
+    castShadow: false,
+    showBeam: true,
+    speed: [0.41, 0.29],
+    phase: 2.6
+  },
+  {
+    position: [1.5, 9, -7],
+    color: 0xc4b8f4,
+    castShadow: false,
+    showBeam: true,
+    speed: [0.27, 0.47],
+    phase: 3.9
+  },
+  {
+    position: [4.5, 9, -7],
+    color: 0xa8e6d0,
+    castShadow: true,
+    showBeam: true,
+    speed: [0.35, 0.21],
+    phase: 5.2
+  },
+  {
+    position: [7.5, 9, -7],
+    color: 0xf4c8a8,
+    castShadow: false,
+    showBeam: true,
+    speed: [0.19, 0.39],
+    phase: 0.7
+  },
+  {
+    position: [-4, 10, 8],
+    color: 0xffe2cc,
+    castShadow: true,
+    showBeam: false,
+    speed: [0.17, 0.26],
+    phase: 2
+  },
+  {
+    position: [4, 10, 8],
+    color: 0xd4dcff,
+    castShadow: true,
+    showBeam: false,
+    speed: [0.22, 0.15],
+    phase: 4.4
+  }
+]
+/** Where the lamps aim: round the player, wandering this far either side, in world units. */
+export const STAGE_LAMP_AIM = { center: [0, 1.5, 0], wander: [3, 2] }
+export const STAGE_LAMP_SHAPE = {
   housingRadius: 0.4,
   housingLength: 0.6,
-  beamLength: 9,
-  beamRadius: 2.4,
-  beamOpacity: 0.06,
-  beamTilt: 0.35,
-  lightIntensity: 25,
-  lightDistance: 18
+  angle: 0.3,
+  penumbra: 0.5,
+  intensity: 3.2,
+  beamOpacity: 0.4,
+  shadowMapSize: 1024,
+  shadowNear: 2,
+  shadowFar: 40,
+  shadowBias: -0.0004,
+  shadowNormalBias: 0.02
 }
 export const STAGE_TRUSS_COLOR = 0x3a3646
 

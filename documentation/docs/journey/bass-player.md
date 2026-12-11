@@ -165,9 +165,17 @@ standing on edge the way a band swept along the path's own frames does.
 
 ## Stage
 
-A truss of pastel stage lamps hangs behind the player, each with a soft additive beam, and every
-other lamp carries a real point light so the beams colour the floor without lighting the scene
-six times over. Fog in the backdrop colour fades the floor and the far lamps into the dark. The
-directional light's shadow frustum is drawn tight round the player: the scene default spans
-hundreds of units, which spreads a four thousand texel shadow map so thin that a character a few
-units tall gets a blurred smudge.
+Every stage lamp is a real spotlight with its own model: a row on a truss behind the player and
+two on a truss above the audience. Each frame a lamp picks its aim on its own slow path round the
+player, the spotlight's target goes there, and the model turns to face it, so the housing, the
+beam and the light always agree. The beam is a cone scaled to reach the aim at exactly the
+spotlight's spread. The scene's directional light is only a dim fill with no shadow; every shadow
+comes from a lamp, so the shadows on the floor and on the body slide as the lamps sweep. Only four
+lamps cast shadows, which keeps the shadow maps within what the GPU can sample in one pass.
+
+A plain transparent cone shows its straight silhouette, which reads as a plastic funnel rather
+than light. The beam instead fades by how directly each point faces the viewer, to nothing at
+the silhouette, and from the lamp to the floor, so it looks like haze catching the light. The
+front lamps' beams stay hidden, because they hang between the camera and the player and would
+wash over the whole frame; their light still shines. Fog in the backdrop colour fades the floor
+and the far lamps into the dark.
