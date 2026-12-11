@@ -1,4 +1,5 @@
 import type * as THREE from 'three'
+import type { HandPoseDefinition } from '@webgamekit/rig'
 
 /** One rock, funk or jazz song the view offers, and the sounds each band member plays. */
 export type BandSong = {
@@ -126,6 +127,19 @@ export type StringedInstrumentSpec = {
   knobCount: number
   colors: { body: number; neck: number; fretboard: number; pickup: number }
   strapButtons: { horn: [number, number, number]; endPin: [number, number, number] }
+  /** A pickguard cut from this outline over the body, when the instrument has one. */
+  pickguardOutline?: [number, number][]
+  /** How the two hands hold the instrument: its own grips, and whether the right hand holds a pick. */
+  hands: {
+    fretPose: HandPoseDefinition
+    pluckPose: HandPoseDefinition
+    /** First guesses for where each wrist hangs relative to its fingertip, in the instrument's unit. */
+    fretWristOffset: [number, number, number]
+    pluckWristOffset: [number, number, number]
+    /** Where the lead fretting knuckle sits relative to the note it presses. */
+    fretKnuckleOffset: [number, number, number]
+    usesPick: boolean
+  }
   /** Each string's open MIDI note, lowest first. */
   openStringNotes: number[]
   /** The instrument's overall length, as a fraction of the character's height. */
@@ -148,4 +162,25 @@ export type DrumKitModel = {
    */
   hitPoint: (piece: Exclude<DrumPiece, 'kick'>, target: THREE.Vector3) => THREE.Vector3
   dispose: () => void
+}
+
+/**
+ * How one band member moves to the music: which way the head and spine turn, how fast the
+ * follower swings, and how much each kind of sound drives it, so the players never move alike.
+ */
+export type NodStyle = {
+  /** Head turn at a full swing, in radians: forward, tilted to the side, and turned. */
+  pitch: number
+  roll: number
+  yaw: number
+  /** The upper spine's forward sway at a full swing, in radians. */
+  spine: number
+  /** How much of the swing the knees follow, 0 for none. */
+  knees: number
+  /** The follower's frequency, in swings a second. */
+  frequency: number
+  /** How hard the player's own part pushes, the kick pushes, and everything else pushes. */
+  ownWeight: number
+  kickWeight: number
+  otherWeight: number
 }

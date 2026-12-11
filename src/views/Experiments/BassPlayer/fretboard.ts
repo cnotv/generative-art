@@ -1,9 +1,10 @@
-import { ACCENT_LATE_WINDOW_CYCLES, KICK_ACCENT, OTHER_ACCENT } from './config'
+import { ACCENT_LATE_WINDOW_CYCLES } from './config'
 import type {
   AudioAccent,
   Fingering,
   FretPosition,
   FrettingFinger,
+  NodStyle,
   SoundingNote,
   StrudelHapShape
 } from './types'
@@ -128,8 +129,19 @@ export const readSoundingNotes = (
     })
     .toSorted((first, second) => first.midiNote - second.midiNote)
 
-const accentOfHap = (hap: StrudelHapShape): number =>
-  KICK_SOUND_PATTERN.test(soundOfHap(hap)) ? KICK_ACCENT : OTHER_ACCENT
+/**
+ * How hard each sound pushes one player's nod: their own part first, then the kick, then the
+ * rest of the mix.
+ * @param style - The player's weights
+ * @param isOwnSound - Whether a sound belongs to the player's own part
+ * @returns The weight of a sound, from 0 to 1
+ */
+export const accentWeights =
+  (style: NodStyle, isOwnSound: (sound: string) => boolean) =>
+  (sound: string): number => {
+    if (isOwnSound(sound)) return style.ownWeight
+    return KICK_SOUND_PATTERN.test(sound) ? style.kickWeight : style.otherWeight
+  }
 
 /**
  * The haps that started since the last one counted. Strudel reports haps on its own frame, which
@@ -165,23 +177,28 @@ export const latestStart = (haps: readonly StrudelHapShape[], countedUntil: numb
   haps.reduce((latest, hap) => Math.max(latest, Number(hap.whole?.begin)), countedUntil)
 
 /**
- * How hard the whole mix hits: the strongest sound that started since the last one counted, the
- * kick weighted above the rest. A hap's own gain is left out: songs scale whole stacks down to
+ * How hard the mix hits one player: the strongest sound that started since the last one counted,
+ * each weighted for that player. A hap's own gain is left out: songs scale whole stacks down to
  * mix them, so it says little about how hard a hit lands.
  * @param haps - The haps the Strudel drawer reports as active, from every instrument
  * @param countedUntil - The latest start already counted, in cycles
  * @param cycle - The playback position now, in cycles
+ * @param weightOfSound - How hard a sound pushes this player, from 0 to 1
  * @returns The accent, from 0 for nothing new to 1 for a full kick, and the latest start
  * now counted
  */
 export const readAudioAccent = (
   haps: readonly unknown[],
   countedUntil: number,
-  cycle: number
+  cycle: number,
+  weightOfSound: (sound: string) => number
 ): AudioAccent => {
   const started = readStartedHaps(haps, countedUntil, cycle)
   return {
-    accent: started.reduce((strongest, hap) => Math.max(strongest, accentOfHap(hap)), 0),
+    accent: started.reduce(
+      (strongest, hap) => Math.max(strongest, weightOfSound(soundOfHap(hap))),
+      0
+    ),
     countedUntil: latestStart(started, countedUntil)
   }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  accentWeights,
   fretDistanceFromNut,
   fingeringForNotes,
   noteToMidi,
@@ -107,6 +108,20 @@ describe('readSoundingNotes', () => {
 })
 
 describe('readAudioAccent', () => {
+  const weights = accentWeights(
+    {
+      pitch: 0,
+      roll: 0,
+      yaw: 0,
+      spine: 0,
+      knees: 0,
+      frequency: 1,
+      ownWeight: 0.8,
+      kickWeight: 1,
+      otherWeight: 0.35
+    },
+    (sound) => sound === 'fuzzbass'
+  )
   const hap = (s: string, begin: number, end: number) => ({
     value: { s },
     whole: { begin, end }
@@ -116,6 +131,7 @@ describe('readAudioAccent', () => {
     ['a kick that just started', [hap('bd', 1, 1.0625)], 1],
     ['a sampled kit kick', [hap('linndrum_bd', 1, 1.25)], 1],
     ['a snare that just started', [hap('sd', 1, 1.25)], 0.35],
+    ['the player own part, at its own weight', [hap('fuzzbass', 1, 1.25)], 0.8],
     ['a kick that began before the last frame', [hap('bd', 0.9, 1.15)], 0],
     [
       'a kick and a snare together, the strongest wins',
@@ -129,7 +145,7 @@ describe('readAudioAccent', () => {
     const cycle = 1.01
 
     // Act
-    const { accent } = readAudioAccent(haps, countedUntil, cycle)
+    const { accent } = readAudioAccent(haps, countedUntil, cycle, weights)
 
     // Assert
     expect(accent).toBeCloseTo(expected)
@@ -140,8 +156,8 @@ describe('readAudioAccent', () => {
     const kick = [hap('bd', 1, 1.25)]
 
     // Act
-    const late = readAudioAccent(kick, 0.99, 1.02)
-    const again = readAudioAccent(kick, late.countedUntil, 1.04)
+    const late = readAudioAccent(kick, 0.99, 1.02, weights)
+    const again = readAudioAccent(kick, late.countedUntil, 1.04, weights)
 
     // Assert
     expect(late).toEqual({ accent: 1, countedUntil: 1 })

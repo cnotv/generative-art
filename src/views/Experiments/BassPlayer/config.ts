@@ -1,7 +1,7 @@
 import type { SetupConfig } from '@webgamekit/threejs'
 import type { CoordinateTuple } from '@webgamekit/animation'
 import type { HandPoseDefinition } from '@webgamekit/rig'
-import type { BandMember, BandSong, DrumPiece, StringedInstrumentSpec } from './types'
+import type { BandMember, BandSong, DrumPiece, NodStyle, StringedInstrumentSpec } from './types'
 
 export const CHARACTER_MODEL_PATH = 'character2.fbx'
 export const CHARACTER_SCALE = 0.038
@@ -272,86 +272,150 @@ export const BASS_SPEC: StringedInstrumentSpec = {
   knobCount: 3,
   colors: { body: 0x060608, neck: 0xc98a4b, fretboard: 0x4a3528, pickup: 0x2a2630 },
   strapButtons: { horn: [0.24, 0.115, -0.01], endPin: [-0.258, 0, 0] },
+  hands: {
+    // The fretting hand closes round the neck; the plucking hand points two fingers.
+    fretPose: {
+      thumb: [0.2, 0.2, 0.1],
+      index: [0.8, 1.4, 0.9],
+      middle: [0.8, 1.4, 0.9],
+      ring: [0.8, 1.4, 0.9],
+      pinky: [0.8, 1.4, 0.9]
+    },
+    pluckPose: {
+      thumb: [0.7, 0.6, 0.5],
+      index: [0.4, 0.4, 0.2],
+      middle: [0.4, 0.4, 0.2],
+      ring: [1.2, 1.1, 0.9],
+      pinky: [1.1, 1.0, 0.8]
+    },
+    fretWristOffset: [-0.03, -0.1, -0.02],
+    pluckWristOffset: [0.04, 0.09, 0.05],
+    fretKnuckleOffset: [0, -0.045, 0.02],
+    usesPick: false
+  },
   openStringNotes: [28, 33, 38, 43],
   lengthToHeight: 0.5
 }
 
 /**
- * A double cutaway six string guitar, in the same unit as the bass: a shorter neck, a wider and
- * rounder body, six tuners in a row and three single coils. Standard tuning, E2 A2 D3 G3 B3 E4.
- * Its body colour is each guitarist's own.
+ * A Stratocaster style six string guitar, in the same unit as the bass but shorter and with a
+ * much bigger body: a short bolt on neck, double cutaways with a long bass side horn, a white
+ * pickguard carrying three single coils, six tuners in a row on the headstock and a tremolo
+ * bridge. Standard tuning, E2 A2 D3 G3 B3 E4. Its body colour is each guitarist's own.
  */
 export const GUITAR_SPEC: StringedInstrumentSpec = {
   name: 'guitar',
   dimensions: {
     stringCount: 6,
-    bodyThickness: 0.055,
-    bodyBevel: 0.012,
-    neckStart: 0.13,
-    nutX: 0.78,
-    bridgeX: -0.12,
-    neckWidth: 0.058,
-    neckThickness: 0.026,
+    bodyThickness: 0.06,
+    bodyBevel: 0.014,
+    neckStart: 0.12,
+    nutX: 0.7,
+    bridgeX: -0.1,
+    neckWidth: 0.056,
+    neckThickness: 0.028,
     fretboardThickness: 0.007,
-    stringSpacing: 0.0092,
+    stringSpacing: 0.0088,
     stringRadius: 0.0008,
-    stringHeight: 0.006,
+    stringHeight: 0.007,
     fretCount: 21,
     fretWidth: 0.003,
-    neckPickupX: 0.05,
-    bridgePickupX: -0.085,
+    neckPickupX: 0.04,
+    bridgePickupX: -0.07,
     pickupLength: 0.02,
-    pluckX: -0.02,
+    pluckX: -0.03,
     inlayRadius: 0.004,
     tunerRadius: 0.0065,
     tunerKeyLength: 0.018
   },
   bodyOutline: [
-    [-0.27, 0.0],
-    [-0.26, -0.1],
-    [-0.2, -0.165],
-    [-0.1, -0.17],
-    [-0.02, -0.13],
-    [0.05, -0.12],
-    [0.12, -0.14],
-    [0.17, -0.12],
-    [0.16, -0.08],
-    [0.12, -0.045],
-    [0.12, 0.045],
-    [0.17, 0.07],
-    [0.22, 0.1],
-    [0.215, 0.14],
-    [0.15, 0.15],
-    [0.06, 0.12],
-    [-0.02, 0.14],
-    [-0.11, 0.175],
-    [-0.2, 0.165],
-    [-0.26, 0.1]
+    [-0.3, 0.0],
+    [-0.29, -0.09],
+    [-0.24, -0.16],
+    [-0.15, -0.19],
+    [-0.05, -0.17],
+    [0.02, -0.13],
+    [0.08, -0.135],
+    [0.14, -0.17],
+    [0.2, -0.17],
+    [0.22, -0.14],
+    [0.17, -0.09],
+    [0.13, -0.05],
+    [0.13, 0.05],
+    [0.17, 0.09],
+    [0.24, 0.15],
+    [0.27, 0.19],
+    [0.24, 0.21],
+    [0.17, 0.19],
+    [0.08, 0.14],
+    [0.0, 0.14],
+    [-0.06, 0.17],
+    [-0.15, 0.19],
+    [-0.24, 0.16],
+    [-0.29, 0.09]
+  ],
+  pickguardOutline: [
+    [-0.2, -0.04],
+    [-0.2, -0.13],
+    [-0.12, -0.15],
+    [-0.04, -0.12],
+    [0.05, -0.1],
+    [0.11, -0.07],
+    [0.12, 0.0],
+    [0.12, 0.06],
+    [0.2, 0.13],
+    [0.11, 0.11],
+    [0.0, 0.1],
+    [-0.1, 0.12],
+    [-0.19, 0.1]
   ],
   headstockOutline: [
-    [0, -0.029],
-    [0.07, -0.034],
-    [0.15, -0.03],
-    [0.19, -0.01],
-    [0.19, 0.03],
-    [0.16, 0.05],
+    [0, -0.028],
+    [0.06, -0.034],
+    [0.13, -0.03],
+    [0.17, -0.012],
+    [0.17, 0.03],
+    [0.14, 0.05],
     [0.06, 0.05],
     [0.02, 0.035],
-    [0, 0.029]
+    [0, 0.028]
   ],
-  tunerX: [0.03, 0.055, 0.08, 0.105, 0.13, 0.155],
+  tunerX: [0.025, 0.048, 0.071, 0.094, 0.117, 0.14],
   tunerY: 0.04,
   inlayFrets: [3, 5, 7, 9, 12, 15, 17, 19, 21],
-  controlPlate: { x: -0.15, y: -0.1, length: 0.1, width: 0.03, turn: -0.4 },
+  controlPlate: { x: -0.17, y: -0.11, length: 0.1, width: 0.03, turn: -0.4 },
   knobCount: 3,
   colors: { body: 0xd7a1a8, neck: 0xd9a560, fretboard: 0x3a2a20, pickup: 0xf1ece0 },
-  strapButtons: { horn: [0.215, 0.13, -0.01], endPin: [-0.278, 0, 0] },
+  strapButtons: { horn: [0.255, 0.2, -0.01], endPin: [-0.3, 0, 0] },
+  hands: {
+    // A chord grip: the fingers stay arched over the neck, spread, and the thumb hooks behind it.
+    fretPose: {
+      thumb: [0.15, 0.15, 0.1],
+      index: [0.65, 1.0, 0.7],
+      middle: [0.7, 1.1, 0.75],
+      ring: [0.75, 1.1, 0.8],
+      pinky: [0.8, 1.0, 0.8]
+    },
+    // The pick is pinched between the thumb and the side of the index; the rest of the hand
+    // is loosely curled, as a strummer's is.
+    pluckPose: {
+      thumb: [0.5, 0.45, 0.35],
+      index: [0.55, 0.7, 0.4],
+      middle: [0.9, 1.0, 0.8],
+      ring: [1.0, 1.0, 0.8],
+      pinky: [1.0, 1.0, 0.8]
+    },
+    fretWristOffset: [-0.036, -0.12, -0.024],
+    pluckWristOffset: [0.05, 0.1, 0.06],
+    fretKnuckleOffset: [0, -0.054, 0.025],
+    usesPick: true
+  },
   openStringNotes: [40, 45, 50, 55, 59, 64],
-  lengthToHeight: 0.44
+  lengthToHeight: 0.4
 }
 
 /** The middle pickup a guitar has between its neck and bridge ones, in the instrument's unit. */
-export const GUITAR_MIDDLE_PICKUP_X = -0.018
+export const GUITAR_MIDDLE_PICKUP_X = -0.015
 
 /**
  * A mirror gloss body: a smooth base under a clearcoat keeps reflections crisp, where a
@@ -430,18 +494,6 @@ export const STRAP_RAY_START = 0.4
  */
 export const STRAP_SKIN_REACH = 0.1
 
-/**
- * First guesses for where each wrist sits relative to the fingertip that plays, in the bass's
- * own unit: the fretting wrist hangs behind and below the neck, the plucking wrist rests above
- * the strings. The solver refines them every frame until the fingertip lands on its point.
- */
-export const FRET_WRIST_OFFSET: CoordinateTuple = [-0.03, -0.1, -0.02]
-export const PLUCK_WRIST_OFFSET: CoordinateTuple = [0.04, 0.09, 0.05]
-/**
- * Where the fretting hand's lead knuckle sits relative to the note it presses, in the bass's unit:
- * below the neck's lower edge and a little in front of the board, so the fingers arch up over it.
- */
-export const FRET_KNUCKLE_OFFSET: CoordinateTuple = [0, -0.045, 0.02]
 /** How far the wrist may drift from its first guess before the target counts as out of reach. */
 export const WRIST_OFFSET_LIMIT = 0.3
 /** Arm solve and fingertip measure rounds per frame; the wrist correction carries over frames. */
@@ -511,12 +563,57 @@ export const RIGHT_HAND_BONE = 'mixamorigRightHand'
 export const NECK_BONE = 'mixamorigNeck'
 export const SPINE_BONE = 'mixamorigSpine1'
 
-/** Head nod and body sway at a full swing either way, in radians. */
-export const HEAD_NOD_ANGLE = 0.3
-export const SPINE_SWAY_ANGLE = 0.05
-/** How hard each sound in the mix pushes the nod: the kick leads, everything else nudges. */
-export const KICK_ACCENT = 1
-export const OTHER_ACCENT = 0.35
+/**
+ * How each member moves: the rhythm guitarist bangs their head hard and fast on their own riff,
+ * the lead guitarist sways slowly from side to side, turning their head, nearly ignoring the
+ * drums, the bassist nods steadily locked to the kick and the drummer rocks on every hit.
+ */
+export const NOD_STYLES: Record<BandMember, NodStyle> = {
+  guitar1: {
+    pitch: 0.4,
+    roll: 0.04,
+    yaw: 0,
+    spine: 0.08,
+    knees: 1.4,
+    frequency: 2,
+    ownWeight: 1,
+    kickWeight: 0.35,
+    otherWeight: 0.1
+  },
+  guitar2: {
+    pitch: 0.12,
+    roll: 0.3,
+    yaw: 0.2,
+    spine: 0.1,
+    knees: 0.4,
+    frequency: 0.9,
+    ownWeight: 1,
+    kickWeight: 0.1,
+    otherWeight: 0.1
+  },
+  bass: {
+    pitch: 0.28,
+    roll: 0,
+    yaw: 0.06,
+    spine: 0.05,
+    knees: 1,
+    frequency: 1.5,
+    ownWeight: 0.8,
+    kickWeight: 1,
+    otherWeight: 0.15
+  },
+  drums: {
+    pitch: 0.22,
+    roll: 0.1,
+    yaw: 0.1,
+    spine: 0.04,
+    knees: 0,
+    frequency: 1.8,
+    ownWeight: 1,
+    kickWeight: 1,
+    otherWeight: 0.2
+  }
+}
 /** A sound that started longer ago than this, in cycles, is too late to nod to. */
 export const ACCENT_LATE_WINDOW_CYCLES = 0.05
 /**
@@ -528,7 +625,6 @@ export const ACCENT_LATE_WINDOW_CYCLES = 0.05
  */
 export const NOD_ATTACK_SECONDS = 0.09
 export const NOD_RELEASE_SPEED = 4
-export const NOD_FREQUENCY = 1.5
 export const NOD_CENTER_SECONDS = 1.2
 export const NOD_LEVEL_DECAY_SECONDS = 2.5
 /** How quickly the measured peak rises to a bigger swing, in seconds; never instantly, so it never jolts. */
@@ -537,22 +633,6 @@ export const NOD_LEVEL_RISE_SECONDS = 0.25
 export const NOD_LEVEL_FLOOR = 0.12
 /** The longest time step the spring takes at once, in seconds, so a slow frame cannot fling it. */
 export const NOD_MAX_STEP = 1 / 30
-
-/** The fretting hand closes round the neck; the plucking hand points two fingers. */
-export const FRET_HAND_POSE: HandPoseDefinition = {
-  thumb: [0.2, 0.2, 0.1],
-  index: [0.8, 1.4, 0.9],
-  middle: [0.8, 1.4, 0.9],
-  ring: [0.8, 1.4, 0.9],
-  pinky: [0.8, 1.4, 0.9]
-}
-export const PLUCK_HAND_POSE: HandPoseDefinition = {
-  thumb: [0.7, 0.6, 0.5],
-  index: [0.4, 0.4, 0.2],
-  middle: [0.4, 0.4, 0.2],
-  ring: [1.2, 1.1, 0.9],
-  pinky: [1.1, 1.0, 0.8]
-}
 
 /**
  * While the song loads, the character holds one palm out to the audience, asking them to wait,
@@ -685,3 +765,15 @@ export const STICK_GRIP_POSE: HandPoseDefinition = {
   ring: [1.2, 1.3, 1.0],
   pinky: [1.2, 1.3, 1.0]
 }
+
+/**
+ * The pick, in character heights: an isosceles triangle pinched at its base against the index
+ * fingertip, its point sticking out past the finger. Strummed down from the lowest string to the
+ * highest, then back up, each stroke taking this fraction of the note and at most this long.
+ */
+export const PICK_SIZE = { width: 0.026, length: 0.03, thickness: 0.003, overhang: 0.012 }
+export const PICK_COLOR = 0xe8d4a8
+export const STRUM_FRACTION = 0.3
+export const STRUM_MAX_SECONDS = 0.1
+/** How far the pick hovers over the strings between strokes, in the instrument's unit. */
+export const STRUM_HOVER_LIFT = 0.01

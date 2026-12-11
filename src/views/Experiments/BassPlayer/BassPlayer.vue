@@ -16,9 +16,9 @@ import {
 } from '@/stores/viewConfig'
 import { useSceneViewStore } from '@/stores/sceneView'
 import LoadingOverlay from '@/components/LoadingOverlay.vue'
-import { readDrumHits } from './drumHits'
+import { drumPieceOfSound, readDrumHits } from './drumHits'
 import { createDrummerRig } from './drummerRig'
-import { readAudioAccent, readSoundingNotes } from './fretboard'
+import { accentWeights, readAudioAccent, readSoundingNotes } from './fretboard'
 import { buildStageLamps } from './stageLamps'
 import { buildStringedInstrument } from './stringedInstrument'
 import { createStringPlayerRig } from './stringPlayerRig'
@@ -37,6 +37,7 @@ import {
   DEFAULT_SONG_ID,
   GUITAR_BODY_COLORS,
   GUITAR_SPEC,
+  NOD_STYLES,
   SETUP_CONFIG,
   SONG_QUERY,
   STAGE_FADE,
@@ -279,7 +280,7 @@ onMounted(async () => {
       )
       const players = characters.map(({ member, character }) => {
         if (member === 'drums') {
-          const drummer = createDrummerRig(character)
+          const drummer = createDrummerRig(character, NOD_STYLES.drums)
           return { member, character, extras: [drummer.kit.group], drummer, strings: null }
         }
         const spec = member === 'bass' ? BASS_SPEC : GUITAR_SPEC
@@ -287,11 +288,12 @@ onMounted(async () => {
           spec,
           member === 'bass' ? spec.colors.body : GUITAR_BODY_COLORS[member]
         )
-        const strings = createStringPlayerRig(character, instrument, spec)
+        const strings = createStringPlayerRig(character, instrument, spec, NOD_STYLES[member])
         return { member, character, extras: [], drummer: null, strings }
       })
       const timelineManager = createTimelineManager()
-      let accentCountedUntil = 0
+      // Each player nods to their own mix: their part, then the kick, then the rest.
+      const accentsCountedUntil = new Map<BandMember, number>()
       let drumsCountedUntil = 0
       timelineManager.addAction({
         name: 'Play the band',
@@ -300,12 +302,6 @@ onMounted(async () => {
           const song = currentSong()
           const cycle = isPlaying && playback ? playback.readPosition().cycle : 0
           const haps = isPlaying ? activeHaps : []
-          const { accent, countedUntil } = readAudioAccent(
-            haps,
-            Math.min(accentCountedUntil, cycle),
-            cycle
-          )
-          accentCountedUntil = countedUntil
           const drums = readDrumHits(haps, Math.min(drumsCountedUntil, cycle), cycle)
           drumsCountedUntil = drums.countedUntil
           const delta = getDelta()
@@ -315,13 +311,18 @@ onMounted(async () => {
             character.visible = onStage
             extras.forEach((extra) => (extra.visible = onStage))
             if (!onStage || !song) return
-            drummer?.update(drums.hits, accent, delta)
-            strings?.update(
-              readSoundingNotes(haps, cycle, soundsOf(song, member)),
-              accent,
-              delta,
-              isLoadingSong
+            const ownSounds = soundsOf(song, member)
+            const { accent, countedUntil } = readAudioAccent(
+              haps,
+              Math.min(accentsCountedUntil.get(member) ?? 0, cycle),
+              cycle,
+              accentWeights(NOD_STYLES[member], (sound) =>
+                member === 'drums' ? drumPieceOfSound(sound) !== null : ownSounds.includes(sound)
+              )
             )
+            accentsCountedUntil.set(member, countedUntil)
+            drummer?.update(drums.hits, accent, delta)
+            strings?.update(readSoundingNotes(haps, cycle, ownSounds), accent, delta, isLoadingSong)
           })
         }
       })

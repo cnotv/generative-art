@@ -28,7 +28,7 @@ import {
 } from './config'
 import { buildDrumKit } from './drumKit'
 import { createUpperBodyNod } from './upperBodyNod'
-import type { DrumHit, DrumKitModel, DrumPiece } from './types'
+import type { DrumHit, DrumKitModel, DrumPiece, NodStyle } from './types'
 
 const X_AXIS = new THREE.Vector3(1, 0, 0)
 const UP = new THREE.Vector3(0, 1, 0)
@@ -179,9 +179,10 @@ const handFor = (piece: StruckPiece, busy: Set<HandSide>): HandSide => {
  * drum sounds: each stroke comes down onto its piece and rises again, the right foot presses the
  * kick, and the head and upper spine nod to the whole mix.
  * @param model - The character, in the scene at its final scale and place
+ * @param nodStyle - How the drummer moves their head and body to the music
  * @returns The rig, with the kit it built, to update every frame
  */
-export const createDrummerRig = (model: THREE.Object3D): DrummerRig => {
+export const createDrummerRig = (model: THREE.Object3D, nodStyle: NodStyle): DrummerRig => {
   const characterHeight = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y
   const bones = model
     .getObjectsByProperty('isBone', true)
@@ -216,7 +217,7 @@ export const createDrummerRig = (model: THREE.Object3D): DrummerRig => {
       secondsSinceStrike: Number.POSITIVE_INFINITY
     }
   })
-  const upperBodyNod = createUpperBodyNod(model)
+  const upperBodyNod = createUpperBodyNod(model, nodStyle)
   const footTurn = new THREE.Quaternion()
   let secondsSinceKick = Number.POSITIVE_INFINITY
 

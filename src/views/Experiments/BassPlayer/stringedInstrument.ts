@@ -36,6 +36,9 @@ const INLAY_LIFT = 0.0002
 const KNOB_TAPER = 1.1
 const PICKUP_HEIGHT_TO_STRING = 0.8
 const HEADSTOCK_THICKNESS_TO_NECK = 0.6
+const PICKGUARD_THICKNESS = 0.003
+const PICKGUARD_COLOR = 0x2a2630
+const PICKGUARD_BEVEL = 0.001
 
 /** The instrument's sizes, and the heights and spacing worked out from them. */
 type Layout = StringedInstrumentDimensions & {
@@ -347,6 +350,17 @@ export const buildStringedInstrument = (
       lacquer(bodyColor, INSTRUMENT_FINISH),
       bodyBevel
     ),
+    ...(spec.pickguardOutline
+      ? [
+          slabFromOutline(
+            spec.pickguardOutline,
+            PICKGUARD_THICKNESS,
+            frontZ,
+            matte(PICKGUARD_COLOR),
+            PICKGUARD_BEVEL
+          )
+        ]
+      : []),
     boxAt(
       [neckLength, neckWidth, neckThickness],
       [neckStart + neckLength / 2, 0, frontZ - neckThickness / 2],

@@ -1,7 +1,6 @@
 import {
   NOD_ATTACK_SECONDS,
   NOD_CENTER_SECONDS,
-  NOD_FREQUENCY,
   NOD_LEVEL_DECAY_SECONDS,
   NOD_LEVEL_FLOOR,
   NOD_LEVEL_RISE_SECONDS,
@@ -9,7 +8,6 @@ import {
   NOD_RELEASE_SPEED
 } from './config'
 
-const NOD_ANGULAR_FREQUENCY = 2 * Math.PI * NOD_FREQUENCY
 /** How gently a swing past the measured peak is rounded off instead of cut flat. */
 const NOD_SOFT_CLIP = 1.2
 
@@ -28,9 +26,11 @@ export type HeadNod = {
  * Builds the nod follower: each hit pushes, the push ramps in and fades, a critically damped
  * spring follows it, and the spring's swing is normalized around its own slow average by its
  * recent peak, which itself rises and falls smoothly, and rounded off past it. Every stage is continuous, so the head eases into and out of each nod.
+ * @param frequency - How many swings a second the spring follows at
  * @returns The follower, at rest
  */
-export const createHeadNod = (): HeadNod => {
+export const createHeadNod = (frequency: number): HeadNod => {
+  const angularFrequency = 2 * Math.PI * frequency
   let drive = 0
   let push = 0
   let nod = 0
@@ -41,8 +41,7 @@ export const createHeadNod = (): HeadNod => {
   const advance = (seconds: number): void => {
     drive *= Math.exp(-NOD_RELEASE_SPEED * seconds)
     push += (drive - push) * (1 - Math.exp(-seconds / NOD_ATTACK_SECONDS))
-    velocity +=
-      (NOD_ANGULAR_FREQUENCY ** 2 * (push - nod) - 2 * NOD_ANGULAR_FREQUENCY * velocity) * seconds
+    velocity += (angularFrequency ** 2 * (push - nod) - 2 * angularFrequency * velocity) * seconds
     nod += velocity * seconds
     center += (nod - center) * (1 - Math.exp(-seconds / NOD_CENTER_SECONDS))
     const swing = Math.abs(nod - center)

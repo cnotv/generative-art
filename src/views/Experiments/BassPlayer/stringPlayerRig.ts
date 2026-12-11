@@ -11,13 +11,10 @@ import {
   FINGER_LENGTH_SCALE,
   FRET_HAND_DIRECTION,
   FRET_CURL_DIRECTION,
-  FRET_HAND_POSE,
   FRET_HAND_SPEED,
   FRET_FINGER_SPEED,
   FRET_PRESS_LIFT,
   FRET_REST_LIFT,
-  FRET_KNUCKLE_OFFSET,
-  FRET_WRIST_OFFSET,
   HAND_DIRECTION_BONE,
   HAND_DIRECTION_BONE_FINGER,
   INSTRUMENT_COLORS,
@@ -32,11 +29,13 @@ import {
   PLUCK_FINGER_LANES,
   PLUCK_HOVER_LIFT,
   PLUCK_HAND_DIRECTION,
-  PLUCK_HAND_POSE,
   PLUCK_CURL_DIRECTION,
+  PICK_COLOR,
+  PICK_SIZE,
   PLUCK_STROKE_FRACTION,
-  PLUCK_WRIST_OFFSET,
   RIGHT_ELBOW_POLE,
+  STRUM_FRACTION,
+  STRUM_HOVER_LIFT,
   RIGHT_HAND_BONE,
   WRIST_OFFSET_LIMIT
 } from './config'
@@ -49,9 +48,11 @@ import { createUpperBodyNod } from './upperBodyNod'
 import { createWaitingPose } from './waitingPose'
 import type {
   Fingering,
+  FretPosition,
   FrettingFinger,
   SoundingNote,
   StringedInstrument,
+  NodStyle,
   StringedInstrumentSpec
 } from './types'
 
@@ -61,6 +62,8 @@ type HandDigit = FrettingFinger | 'Thumb'
 const HAND_DIGITS: HandDigit[] = [...FINGER_NAMES, 'Thumb']
 /** The thumb sits behind the middle finger, one fret above the anchor. */
 const THUMB_FRET_SLOT = 1
+/** The thumb sits above and a little behind the pick, in the instrument's unit. */
+const THUMB_OVER_PICK: [number, number, number] = [0.004, 0, 0.014]
 const FINGER_TIP_JOINT = 4
 const FINGER_LAST_JOINT = 3
 
@@ -91,6 +94,37 @@ const findFinger = (model: THREE.Object3D, side: HandSide, finger: HandDigit): F
     tip: tip instanceof THREE.Bone ? tip : findBone(model, `${prefix}${FINGER_LAST_JOINT}`),
     posedQuaternion: base.quaternion.clone()
   }
+}
+
+const Y_AXIS = new THREE.Vector3(0, 1, 0)
+
+/**
+ * Pinches a pick on the right index fingertip: a flat triangle, its point out past the finger
+ * along the finger's own direction, carried by the fingertip bone.
+ * @param model - The character, its right hand already in the picking pose
+ * @param characterHeight - The character's height in world units
+ */
+const holdPick = (model: THREE.Object3D, characterHeight: number): void => {
+  model.updateMatrixWorld(true)
+  const { tip } = findFinger(model, 'Right', 'Index')
+  const { width, length, thickness, overhang } = PICK_SIZE
+  const shape = new THREE.Shape([
+    new THREE.Vector2((-width / 2) * characterHeight, (-length / 2) * characterHeight),
+    new THREE.Vector2((width / 2) * characterHeight, (-length / 2) * characterHeight),
+    new THREE.Vector2(0, (length / 2) * characterHeight)
+  ])
+  const pick = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(shape, { depth: thickness * characterHeight, bevelEnabled: false }),
+    new THREE.MeshStandardMaterial({ color: PICK_COLOR, roughness: 0.4 })
+  )
+  const base = tip.parent?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3()
+  const tipPosition = tip.getWorldPosition(new THREE.Vector3())
+  const along = tipPosition.clone().sub(base).normalize()
+  pick.quaternion.setFromUnitVectors(Y_AXIS, along)
+  pick.position.copy(tipPosition).addScaledVector(along, (overhang - length / 2) * characterHeight)
+  pick.castShadow = true
+  model.parent?.add(pick)
+  tip.attach(pick)
 }
 
 const FINGER_JOINTS_PAST_KNUCKLE = [2, 3, 4]
@@ -250,6 +284,44 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
   return { place }
 }
 
+/**
+ * Builds the two hand solvers: the left hand frets, the right hand plucks or picks, each with its
+ * elbow hint, how its hand is turned and where its wrist first hangs.
+ * @param model - The character
+ * @param instrument - The instrument it plays
+ * @param spec - The instrument's grips
+ * @param characterHeight - The character's height in world units
+ * @returns The fretting and the plucking hand
+ */
+const createHandSolvers = (
+  model: THREE.Object3D,
+  instrument: StringedInstrument,
+  spec: StringedInstrumentSpec,
+  characterHeight: number
+): { fretHand: HandSolver; pluckHand: HandSolver } => ({
+  fretHand: createHandSolver({
+    model,
+    instrument,
+    side: 'Left',
+    handBoneName: LEFT_HAND_BONE,
+    pole: new THREE.Vector3(...LEFT_ELBOW_POLE).multiplyScalar(characterHeight),
+    handDirection: new THREE.Vector3(...FRET_HAND_DIRECTION).normalize(),
+    curlDirection: new THREE.Vector3(...FRET_CURL_DIRECTION).normalize(),
+    wristOffset: new THREE.Vector3(...spec.hands.fretWristOffset),
+    knuckleOffset: new THREE.Vector3(...spec.hands.fretKnuckleOffset)
+  }),
+  pluckHand: createHandSolver({
+    model,
+    instrument,
+    side: 'Right',
+    handBoneName: RIGHT_HAND_BONE,
+    pole: new THREE.Vector3(...RIGHT_ELBOW_POLE).multiplyScalar(characterHeight),
+    handDirection: new THREE.Vector3(...PLUCK_HAND_DIRECTION).normalize(),
+    curlDirection: new THREE.Vector3(...PLUCK_CURL_DIRECTION).normalize(),
+    wristOffset: new THREE.Vector3(...spec.hands.pluckWristOffset)
+  })
+})
+
 /** The character's rig, posed every frame to play whatever instrument notes are sounding. */
 export type StringPlayerRig = {
   /**
@@ -267,6 +339,55 @@ export type StringPlayerRig = {
   ) => void
 }
 
+const smoothstep = (value: number): number => {
+  const clamped = Math.min(1, Math.max(0, value))
+  return clamped * clamped * (3 - 2 * clamped)
+}
+
+/**
+ * How far a pick stroke has come, eased so it starts and ends gently.
+ * @param rawProgress - How far through the stroke's share of the note, from 0 to 1
+ * @returns The eased progress, from 0 to 1
+ */
+const strokeProgress = (rawProgress: number): number => smoothstep(rawProgress)
+
+/** The stroke is done this far through it, and the pick lifts off over the rest. */
+const STROKE_DONE = 0.85
+
+/**
+ * Lifts the pick off the strings only once its stroke is done.
+ * @param stroke - The eased progress of the stroke, from 0 to 1
+ * @returns How far the pick hovers, from 0 on the strings to 1 fully lifted
+ */
+const hoverAfterStroke = (stroke: number): number =>
+  smoothstep((stroke - STROKE_DONE) / (1 - STROKE_DONE))
+
+/**
+ * Writes where a strum starts and ends: across the lowest to the highest string the chord uses,
+ * or a short stroke across the one string when a single note sounds.
+ * @param instrument - The instrument
+ * @param positions - Every sounding note's string and fret
+ * @param fallbackString - The string to strum when nothing sounds
+ * @param start - Written with the lowest string's point
+ * @param end - Written with the highest string's point
+ */
+const writeStrumEnds = (
+  instrument: StringedInstrument,
+  positions: readonly FretPosition[],
+  fallbackString: number,
+  start: THREE.Vector3,
+  end: THREE.Vector3
+): void => {
+  const strings = positions.map(({ stringIndex }) => stringIndex)
+  const lowest = strings.length > 0 ? Math.min(...strings) : fallbackString
+  const highest = strings.length > 0 ? Math.max(...strings) : fallbackString
+  const reach = lowest === highest ? PLUCK_DEPTH : 0
+  instrument.pluckPoint(lowest, start)
+  instrument.pluckPoint(highest, end)
+  start.y += reach
+  end.y -= reach
+}
+
 const pluckSweep = (progress: number): number =>
   progress < PLUCK_STROKE_FRACTION ? (2 * progress) / PLUCK_STROKE_FRACTION - 1 : 1
 
@@ -277,43 +398,26 @@ const pluckSweep = (progress: number): number =>
  * head and upper spine nod to the whole mix, hardest on the kick.
  * @param model - The character, in the scene at its final scale
  * @param instrument - The bass or guitar it plays
- * @param spec - The instrument's tuning and size
+ * @param spec - The instrument's tuning, size and grips
+ * @param nodStyle - How this player moves their head and body to the music
  * @returns The rig to update every frame
  */
 export const createStringPlayerRig = (
   model: THREE.Object3D,
   instrument: StringedInstrument,
-  spec: StringedInstrumentSpec
+  spec: StringedInstrumentSpec,
+  nodStyle: NodStyle
 ): StringPlayerRig => {
   const characterHeight = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y
   const bones = readBones(model)
   shortenFingers(model)
   const restQuaternions = new Map(bones.map((bone) => [bone.name, bone.quaternion.clone()]))
-  applyHandPose(bones, 'Left', FRET_HAND_POSE, restQuaternions)
-  applyHandPose(bones, 'Right', PLUCK_HAND_POSE, restQuaternions)
+  applyHandPose(bones, 'Left', spec.hands.fretPose, restQuaternions)
+  applyHandPose(bones, 'Right', spec.hands.pluckPose, restQuaternions)
+  if (spec.hands.usesPick) holdPick(model, characterHeight)
   strapInstrument(model, instrument, spec.lengthToHeight, characterHeight)
 
-  const fretHand = createHandSolver({
-    model,
-    instrument,
-    side: 'Left',
-    handBoneName: LEFT_HAND_BONE,
-    pole: new THREE.Vector3(...LEFT_ELBOW_POLE).multiplyScalar(characterHeight),
-    handDirection: new THREE.Vector3(...FRET_HAND_DIRECTION).normalize(),
-    curlDirection: new THREE.Vector3(...FRET_CURL_DIRECTION).normalize(),
-    wristOffset: new THREE.Vector3(...FRET_WRIST_OFFSET),
-    knuckleOffset: new THREE.Vector3(...FRET_KNUCKLE_OFFSET)
-  })
-  const pluckHand = createHandSolver({
-    model,
-    instrument,
-    side: 'Right',
-    handBoneName: RIGHT_HAND_BONE,
-    pole: new THREE.Vector3(...RIGHT_ELBOW_POLE).multiplyScalar(characterHeight),
-    handDirection: new THREE.Vector3(...PLUCK_HAND_DIRECTION).normalize(),
-    curlDirection: new THREE.Vector3(...PLUCK_CURL_DIRECTION).normalize(),
-    wristOffset: new THREE.Vector3(...PLUCK_WRIST_OFFSET)
-  })
+  const { fretHand, pluckHand } = createHandSolvers(model, instrument, spec, characterHeight)
   const waitingPose = createWaitingPose({ model, bones, restQuaternions, characterHeight })
 
   // Pre-allocated: written every frame, and the loop allocates nothing.
@@ -329,6 +433,13 @@ export const createStringPlayerRig = (
     finger,
     point: new THREE.Vector3()
   }))
+  const strumTargets: FingerTarget[] = [
+    { finger: 'Index', point: new THREE.Vector3() },
+    { finger: 'Thumb', point: new THREE.Vector3() }
+  ]
+  const strumStart = new THREE.Vector3()
+  const strumEnd = new THREE.Vector3()
+  const thumbOverPick = new THREE.Vector3(...THUMB_OVER_PICK)
   const stringMaterials = instrument.strings.map(
     (string) => string.material as THREE.MeshBasicMaterial
   )
@@ -336,9 +447,10 @@ export const createStringPlayerRig = (
   let fingering: Fingering = { anchorFret: 1, positions: [], presses: [] }
   let pluckedString = 0
   let pluckingSlot = 0
+  let isDownStroke = false
   let secondsSinceOnset = Number.POSITIVE_INFINITY
   let previousProgress = 1
-  const upperBodyNod = createUpperBodyNod(model)
+  const upperBodyNod = createUpperBodyNod(model, nodStyle)
   const legBounce = createLegBounce(model)
 
   instrument.fretPoint({ stringIndex: 0, fret: fingering.anchorFret }, fretLead.point)
@@ -350,7 +462,7 @@ export const createStringPlayerRig = (
    * @param delta - Seconds since the last frame
    */
   const nodToAudio = (accent: number, delta: number): void => {
-    legBounce.bend(upperBodyNod.step(accent, delta))
+    legBounce.bend(upperBodyNod.step(accent, delta) * nodStyle.knees)
   }
 
   /**
@@ -426,6 +538,25 @@ export const createStringPlayerRig = (
     pluckHand.place(pluckTargets[pluckingSlot], pluckTargets)
   }
 
+  /**
+   * The pick comes down across the strings the chord uses, lowest to highest, then back up on
+   * the next chord, each stroke taking the first part of the note, and hovers over the last
+   * string it reached until the next. A single note is picked with a short stroke across its
+   * string. The thumb sits on top of the pick.
+   * @param note - The lowest note sounding, if any
+   * @param isOnset - Whether that note started this frame, which starts the next stroke
+   */
+  const playStrum = (note: SoundingNote | undefined, isOnset: boolean): void => {
+    if (isOnset) isDownStroke = !isDownStroke
+    writeStrumEnds(instrument, fingering.positions, pluckedString, strumStart, strumEnd)
+    const stroke = strokeProgress(note ? note.progress / STRUM_FRACTION : 1)
+    const [from, to] = isDownStroke ? [strumStart, strumEnd] : [strumEnd, strumStart]
+    strumTargets[0].point.lerpVectors(from, to, stroke)
+    strumTargets[0].point.z += STRUM_HOVER_LIFT * hoverAfterStroke(stroke)
+    strumTargets[1].point.copy(strumTargets[0].point).add(thumbOverPick)
+    pluckHand.place(strumTargets[0], strumTargets)
+  }
+
   const update = (
     notes: readonly SoundingNote[],
     accent: number,
@@ -454,7 +585,8 @@ export const createStringPlayerRig = (
     model.updateMatrixWorld(true)
     waitingPose.restore()
     playFrets(note, delta)
-    playPluck(note, isOnset, delta)
+    if (spec.hands.usesPick) playStrum(note, isOnset)
+    else playPluck(note, isOnset, delta)
     waitingPose.blend(isWaiting, delta)
   }
 

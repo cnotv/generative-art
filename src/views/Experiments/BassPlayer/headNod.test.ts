@@ -5,7 +5,7 @@ const FRAME = 1 / 60
 const BEAT_SECONDS = 60 / 105
 
 const play = (accentAt: (frame: number) => number, seconds: number): number[] => {
-  const nod = createHeadNod()
+  const nod = createHeadNod(1.5)
   return Array.from({ length: Math.round(seconds / FRAME) }, (_, frame) =>
     nod.step(accentAt(frame), FRAME)
   )
