@@ -17,12 +17,11 @@ import {
   FINGER_LENGTH_SCALE,
   FRET_HAND_DIRECTION,
   FRET_CURL_DIRECTION,
-  FRET_HAND_POSE,
   FRET_HAND_SPEED,
   FRET_FINGER_SPEED,
   FRET_PRESS_LIFT,
   FRET_REST_LIFT,
-  FRET_KNUCKLE_OFFSET,
+  FRET_KNUCKLE_LINE,
   FRET_WRIST_OFFSET,
   HAND_DIRECTION_BONE,
   HAND_DIRECTION_BONE_FINGER,
@@ -47,23 +46,25 @@ import {
   WRIST_OFFSET_LIMIT
 } from './config'
 import { fingeringForNotes } from './fretboard'
+import { createFretHandShaper } from './fretHandShape'
+import { createFingerCurlFitter } from './fingerCurlFit'
+import type { CurlJoint } from './fingerCurlFit'
 import { createHandAimer } from './handAim'
 import { createHeadNod } from './headNod'
 import { createLegBounce } from './legBounce'
 import { choosePluckSlot, fretPressLift } from './plucking'
 import { buildStrap } from './strap'
 import { createWaitingPose } from './waitingPose'
-import type { BassModel, Fingering, FrettingFinger, SoundingBassNote } from './types'
+import type { BassModel, Fingering, FrettingFinger, HandDigit, SoundingBassNote } from './types'
 
 const X_AXIS = new THREE.Vector3(1, 0, 0)
 const FINGER_NAMES: FrettingFinger[] = ['Index', 'Middle', 'Ring', 'Pinky']
-/** Any digit the solver can aim: the four fretting fingers and the thumb. */
-type HandDigit = FrettingFinger | 'Thumb'
 const HAND_DIGITS: HandDigit[] = [...FINGER_NAMES, 'Thumb']
 /** The thumb sits behind the middle finger, one fret above the anchor. */
 const THUMB_FRET_SLOT = 1
 const FINGER_TIP_JOINT = 4
 const FINGER_LAST_JOINT = 3
+const OUTER_JOINTS = [2, 3]
 
 const findBone = (model: THREE.Object3D, name: string): THREE.Bone => {
   const bone = model.getObjectByName(name)
@@ -80,17 +81,38 @@ const findChain = (model: THREE.Object3D, handName: string): TwoBoneIkChain => {
 const readBones = (model: THREE.Object3D): THREE.Bone[] =>
   model.getObjectsByProperty('isBone', true).filter((child) => child instanceof THREE.Bone)
 
-/** One finger: the knuckle that aims it, the joint at its end, and the curl it rests in. */
-type FingerChain = { base: THREE.Bone; tip: THREE.Bone; posedQuaternion: THREE.Quaternion }
+/**
+ * One finger: the knuckle that aims it, the joint at its end, the curl the knuckle rests in, and
+ * the two joints past the knuckle with the curl they rest in.
+ */
+type FingerChain = {
+  base: THREE.Bone
+  tip: THREE.Bone
+  posedQuaternion: THREE.Quaternion
+  outerJoints: CurlJoint[]
+}
 
-const findFinger = (model: THREE.Object3D, side: HandSide, finger: HandDigit): FingerChain => {
+const findFinger = (
+  model: THREE.Object3D,
+  side: HandSide,
+  finger: HandDigit,
+  restQuaternions: Map<string, THREE.Quaternion>
+): FingerChain => {
   const prefix = `mixamorig${side}Hand${finger}`
   const base = findBone(model, `${prefix}1`)
   const tip = model.getObjectByName(`${prefix}${FINGER_TIP_JOINT}`)
   return {
     base,
     tip: tip instanceof THREE.Bone ? tip : findBone(model, `${prefix}${FINGER_LAST_JOINT}`),
-    posedQuaternion: base.quaternion.clone()
+    posedQuaternion: base.quaternion.clone(),
+    outerJoints: OUTER_JOINTS.map((joint) => {
+      const bone = findBone(model, `${prefix}${joint}`)
+      return {
+        bone,
+        rest: restQuaternions.get(bone.name)?.clone() ?? bone.quaternion.clone(),
+        posed: bone.quaternion.clone()
+      }
+    })
   }
 }
 
@@ -142,6 +164,14 @@ type HandSolver = {
    * @param targets - Every finger to aim at its point, the lead included
    */
   place: (lead: FingerTarget, targets: readonly FingerTarget[]) => void
+  /**
+   * The curl a digit's joint returns to before it is solved each frame, written in place to
+   * change the hand's shape.
+   * @param finger - The digit
+   * @param joint - The joint, 1 for the knuckle to 3 for the last
+   * @returns Its posed rotation, or undefined for a joint the hand lacks
+   */
+  posedJoint: (finger: HandDigit, joint: number) => THREE.Quaternion | undefined
 }
 
 type HandSolverOptions = {
@@ -153,8 +183,14 @@ type HandSolverOptions = {
   handDirection: THREE.Vector3
   curlDirection: THREE.Vector3
   wristOffset: THREE.Vector3
-  /** When set, the lead finger's knuckle lands this far from its point, instead of its tip on it. */
-  knuckleOffset?: THREE.Vector3
+  restQuaternions: Map<string, THREE.Quaternion>
+  /** Whether each finger's curl is scaled until its tip reaches its point, not just aimed at it. */
+  fitsCurl?: boolean
+  /**
+   * When set, the lead finger's knuckle lands on this line along the neck at its note's fret,
+   * instead of its tip on the note.
+   */
+  knuckleLine?: { y: number; z: number }
 }
 
 /**
@@ -175,12 +211,14 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
     handDirection,
     curlDirection,
     wristOffset,
-    knuckleOffset
+    knuckleLine,
+    restQuaternions,
+    fitsCurl
   } = options
   const arm = findChain(model, handBoneName)
   const directionBone = findBone(model, `mixamorig${side}Hand${HAND_DIRECTION_BONE}`)
   const fingers = new Map(
-    HAND_DIGITS.map((finger) => [finger, findFinger(model, side, finger)] as const)
+    HAND_DIGITS.map((finger) => [finger, findFinger(model, side, finger, restQuaternions)] as const)
   )
   const aimHand = createHandAimer(
     arm.end,
@@ -195,6 +233,7 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
   const desiredCurl = new THREE.Vector3()
   const tipLocal = new THREE.Vector3()
   const landingPoint = new THREE.Vector3()
+  const fitCurl = createFingerCurlFitter()
 
   /** Points the fingers' way on the bass, then rolls the hand until they curl the right way. */
   const turnHand = (): void => {
@@ -208,17 +247,22 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
     targets.forEach(({ finger, point }) => {
       const chain = fingers.get(finger)
       if (!chain) return
-      ikSolveOneBoneAim(chain.base, chain.tip, bass.group.localToWorld(pointWorld.copy(point)))
+      bass.group.localToWorld(pointWorld.copy(point))
+      if (fitsCurl) fitCurl(chain.base, chain.tip, chain.outerJoints, pointWorld)
+      ikSolveOneBoneAim(chain.base, chain.tip, pointWorld)
       chain.base.updateMatrixWorld(true)
     })
 
   const place = (lead: FingerTarget, targets: readonly FingerTarget[]): void => {
-    fingers.forEach((chain) => chain.base.quaternion.copy(chain.posedQuaternion))
+    fingers.forEach((chain) => {
+      chain.base.quaternion.copy(chain.posedQuaternion)
+      chain.outerJoints.forEach(({ bone, posed }) => bone.quaternion.copy(posed))
+    })
     const leadChain = fingers.get(lead.finger)
     if (!leadChain) return
-    const landingJoint = knuckleOffset ? leadChain.base : leadChain.tip
+    const landingJoint = knuckleLine ? leadChain.base : leadChain.tip
     landingPoint.copy(lead.point)
-    if (knuckleOffset) landingPoint.add(knuckleOffset)
+    if (knuckleLine) landingPoint.set(lead.point.x, knuckleLine.y, knuckleLine.z)
     poleWorld.copy(model.position).add(pole)
     Array.from({ length: FINGERTIP_SOLVE_ROUNDS }).forEach(() => {
       bass.group.localToWorld(wristWorld.copy(landingPoint).add(wristOffset))
@@ -235,7 +279,12 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
     aimFingers(targets)
   }
 
-  return { place }
+  const posedJoint = (finger: HandDigit, joint: number): THREE.Quaternion | undefined => {
+    const chain = fingers.get(finger)
+    return joint === 1 ? chain?.posedQuaternion : chain?.outerJoints[joint - OUTER_JOINTS[0]]?.posed
+  }
+
+  return { place, posedJoint }
 }
 
 /** The character's rig, posed every frame to play whatever bass notes are sounding. */
@@ -272,24 +321,24 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
   const bones = readBones(model)
   shortenFingers(model)
   const restQuaternions = new Map(bones.map((bone) => [bone.name, bone.quaternion.clone()]))
-  applyHandPose(bones, 'Left', FRET_HAND_POSE, restQuaternions)
+  const fretShaper = createFretHandShaper(model, bones, restQuaternions)
   applyHandPose(bones, 'Right', PLUCK_HAND_POSE, restQuaternions)
   strapBass(model, bass, characterHeight)
 
+  const solverBase = { model, bass, restQuaternions }
   const fretHand = createHandSolver({
-    model,
-    bass,
+    ...solverBase,
     side: 'Left',
     handBoneName: LEFT_HAND_BONE,
     pole: new THREE.Vector3(...LEFT_ELBOW_POLE).multiplyScalar(characterHeight),
     handDirection: new THREE.Vector3(...FRET_HAND_DIRECTION).normalize(),
     curlDirection: new THREE.Vector3(...FRET_CURL_DIRECTION).normalize(),
     wristOffset: new THREE.Vector3(...FRET_WRIST_OFFSET),
-    knuckleOffset: new THREE.Vector3(...FRET_KNUCKLE_OFFSET)
+    knuckleLine: FRET_KNUCKLE_LINE,
+    fitsCurl: true
   })
   const pluckHand = createHandSolver({
-    model,
-    bass,
+    ...solverBase,
     side: 'Right',
     handBoneName: RIGHT_HAND_BONE,
     pole: new THREE.Vector3(...RIGHT_ELBOW_POLE).multiplyScalar(characterHeight),
@@ -377,6 +426,7 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
   const playFrets = (note: SoundingBassNote | undefined, delta: number): void => {
     const [leadPress] = fingering.presses
     const leadStringIndex = leadPress?.stringIndex ?? pluckedString
+    fretShaper.shape(leadStringIndex, delta, fretHand.posedJoint)
     placeFretFingers(leadStringIndex, note, delta)
     fretLead.finger = leadPress?.finger ?? 'Index'
     fretLeadGoal.copy(fretGoals[FINGER_NAMES.indexOf(fretLead.finger)] ?? fretLeadGoal)

@@ -21,7 +21,11 @@ and solves the character's arms to reach it.
 The bass is a handful of primitives shaped like a classic offset waist jazz bass: a body cut from
 a smoothed outline with rounded edges, a neck and fretboard with dot inlays, a flared headstock
 with four tuners in a row, two single coil pickups, a chrome bridge and control plate, and four
-strings. The body is gloss black under a clearcoat, the neck lacquered maple, and the hardware
+strings. The strings are whole: each rests on a bone nut at the end of the board and runs on,
+fanning out, to its own tuner post, the low string's nearest the nut; at the other end each rests
+on its own chrome saddle and runs down into the bridge plate where it anchors. A string that
+simply stops in the air at the nut or floats above a bridge block reads as unfinished from any
+distance, so the model test checks every string touches its nut and saddle and ends on its post. The body is gloss black under a clearcoat, the neck lacquered maple, and the hardware
 polished chrome; they only shine because the scene has an environment map to reflect, and
 without one a clearcoat looks like plain paint. Building it in code avoids a third
 party asset licence, and more usefully it means the instrument knows its own geometry. The
@@ -29,6 +33,10 @@ frets sit where equal temperament puts them, each one shortening the string by a
 two, so the same function that draws a fret also tells the fretting hand where to go. The model
 is one unit long and scaled to the character's measured height, so it fits whatever character
 holds it.
+
+| Headstock                                                                                          | Bridge                                                                                         |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| ![Strings run from the nut and fan out to their four tuner posts](/img/bass-player/headstock.webp) | ![Strings rest on chrome saddles and anchor in the bridge plate](/img/bass-player/bridge.webp) |
 
 ## From a hap to a hand
 
@@ -100,12 +108,58 @@ the room. A real bassist's palm faces the neck: the wrist hangs below it, the kn
 under its lower edge a little in front of the board, the fingers arch up over the strings and
 press down into them just behind the fret, and the thumb rests on the back of the neck behind
 the middle finger. Matching that took three changes. The curl now points back into the board
-rather than out of it. The fretting hand lands its knuckle, not its fingertip, at a fixed offset
-below the note, because a resting fingertip is a poor guide to where the whole hand should be:
-landing the tip let the solver push the knuckles out in front of the board. And the thumb is
-aimed at a point on the back of the neck like any other digit.
+rather than out of it. The fretting hand lands its knuckle, not its fingertip, because a resting
+fingertip is a poor guide to where the whole hand should be: landing the tip let the solver push
+the knuckles out in front of the board. And the thumb is aimed at a point on the back of the
+neck like any other digit.
 
 ![Close-up of the fretting hand: fingers come up from behind the neck and press the strings between the frets](/img/bass-player/fretting.webp)
+
+## A hand learned from a real bassist
+
+The finger curls above were still set by eye, and they looked like a fist laid on the board. The
+fix was to measure a real player. Four of the CoverSolutions "Bass Only" play-along videos show
+the fretting hand from the front, and their soundtrack is the isolated bass, so every frame can
+be paired with the note being played.
+
+```mermaid
+flowchart LR
+  V[Video frame] --> H[MediaPipe hand landmarks, 3D]
+  H --> J[Bend of every finger joint]
+  A[Isolated bass audio] --> P[pYIN pitch]
+  P --> N[Note on a string and fret, same rule as the view]
+  J --> T[Median bend per joint, per string]
+  N --> T
+  T --> C[Learned hand poses in config]
+```
+
+Each joint's bend is the angle between its two bones. The knuckle needs care: measured against
+the line from the wrist, the ring and pinky knuckles read as half bent even on a flat hand,
+because the palm arcs and the fingers splay. Their bend is instead measured as how far the first
+bone leaves the plane of the palm, which is zero for a flat hand whatever the splay.
+
+About 1,600 fretted frames gave a clear trend:
+
+| String | Frames | Index knuckle | Index middle joint |
+| ------ | ------ | ------------- | ------------------ |
+| low E  | 349    | 0.93 rad      | 0.82 rad           |
+| A      | 695    | 0.86 rad      | 0.94 rad           |
+| D      | 495    | 0.66 rad      | 0.93 rad           |
+| G      | 80     | 0.39 rad      | 0.92 rad           |
+
+The knuckle bends most for the string furthest from the palm, and the middle joints curl far less
+than the hand-set 1.4 radians: a bassist's fingers arch, they do not clench. The view eases the
+fretting hand into the learned shape of whichever string it plays.
+
+The learned shape alone then overshot. A real hand's fingers and a character's are not the same
+length relative to the neck, so a finger bent by the learned amount and aimed at its string put
+its tip past it. Each finger is now fitted as well as aimed: its two outer joints are scaled
+together, keeping the learned ratio between them, until the span from knuckle to tip equals the
+knuckle's distance to the string. The knuckles themselves run along a fixed line just under the
+neck's lower edge, whichever string is played, as the videos show, rather than at an offset from
+each note, which dropped the hand far below the neck on the high strings.
+
+![The fretting hand after learning: palm under the neck, fingers arching over to press the strings](/img/bass-player/fretting-learned.webp)
 
 ## The bass hangs on the chest
 
