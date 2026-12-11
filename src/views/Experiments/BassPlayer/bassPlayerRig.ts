@@ -22,6 +22,7 @@ import {
   FRET_PRESS_LIFT,
   FRET_REST_LIFT,
   FRET_KNUCKLE_LINE,
+  FRET_KNUCKLE_SPACING,
   FRET_WRIST_OFFSET,
   HAND_DIRECTION_BONE,
   HAND_DIRECTION_BONE_FINGER,
@@ -416,7 +417,8 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
         bass.fretPoint(press, goal)
         goal.setZ(goal.z + pressLift)
       } else {
-        bass.fretPoint({ stringIndex: leadStringIndex, fret: fingering.anchorFret + slot }, goal)
+        bass.fretPoint({ stringIndex: leadStringIndex, fret: fingering.anchorFret }, goal)
+        goal.setX(goal.x - slot * FRET_KNUCKLE_SPACING)
         goal.setZ(goal.z + FRET_REST_LIFT)
       }
       target.point.lerp(goal, ease)

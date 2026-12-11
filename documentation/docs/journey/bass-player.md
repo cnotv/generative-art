@@ -155,7 +155,10 @@ The learned shape alone then overshot. A real hand's fingers and a character's a
 length relative to the neck, so a finger bent by the learned amount and aimed at its string put
 its tip past it. Each finger is now fitted as well as aimed: its two outer joints are scaled
 together, keeping the learned ratio between them, until the span from knuckle to tip equals the
-knuckle's distance to the string. The knuckles themselves run along a fixed line just under the
+knuckle's distance to the string. Idle fingers rest over their own
+knuckles, about a finger's width apart, rather than a whole fret apart: reaching a fret per
+finger laid them along the neck and stretched the skin into something that no longer read as
+a hand. The knuckles themselves run along a fixed line just under the
 neck's lower edge, whichever string is played, as the videos show, rather than at an offset from
 each note, which dropped the hand far below the neck on the high strings.
 

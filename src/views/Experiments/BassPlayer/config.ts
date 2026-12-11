@@ -350,6 +350,12 @@ export const FRET_PRESS_POSITION = 0.75
 /** How far behind the neck the fretting thumb rests, in the bass's unit. */
 export const THUMB_BEHIND_NECK = 0.008
 /**
+ * How far apart the fretting knuckles sit along the neck, in the bass's unit. An idle fingertip
+ * rests over its own knuckle, not a whole fret away: reaching a fret per finger lays the fingers
+ * along the neck and stretches their skin, where a real hand's fingers cross the strings.
+ */
+export const FRET_KNUCKLE_SPACING = 0.021
+/**
  * Idle fretting fingertips rest on the strings, just touching, as a bassist's do to mute them.
  * The pressing fingertip comes down onto its note from a clear lift at the start of the note
  * and lifts again at its end, over these fractions of the note, so the fretting reads plainly.
