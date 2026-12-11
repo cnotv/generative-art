@@ -1,27 +1,24 @@
 import * as THREE from 'three'
 import { disposeObject } from '@webgamekit/threejs'
 import {
-  BASS_BODY_OUTLINE,
-  BASS_CHROME,
-  BASS_COLORS,
-  BASS_CONTROL_PLATE,
-  BASS_DIMENSIONS,
-  BASS_FINISH,
-  BASS_HEADSTOCK_OUTLINE,
-  BASS_INLAY_FRETS,
-  BASS_KNOB_COUNT,
-  BASS_WOOD_FINISH,
-  BASS_TUNER_X,
-  BASS_TUNER_Y,
   FRET_PRESS_POSITION,
+  GUITAR_MIDDLE_PICKUP_X,
+  INSTRUMENT_CHROME,
+  INSTRUMENT_COLORS,
+  INSTRUMENT_FINISH,
+  INSTRUMENT_WOOD_FINISH,
   THUMB_BEHIND_NECK
 } from './config'
 import { fretDistanceFromNut } from './fretboard'
-import type { BassModel, FretPosition } from './types'
+import type {
+  FretPosition,
+  StringedInstrument,
+  StringedInstrumentDimensions,
+  StringedInstrumentSpec
+} from './types'
 
 const OUTLINE_SMOOTH_POINTS = 120
 const BEVEL_SEGMENTS = 3
-const STRING_COUNT = 4
 const STRING_SEGMENTS = 6
 const ROUND_SEGMENTS = 16
 const PICKUP_WIDTH_TO_NECK = 1.3
@@ -39,41 +36,38 @@ const INLAY_LIFT = 0.0002
 const KNOB_TAPER = 1.1
 const PICKUP_HEIGHT_TO_STRING = 0.8
 const HEADSTOCK_THICKNESS_TO_NECK = 0.6
+const PICKGUARD_THICKNESS = 0.003
+const PICKGUARD_COLOR = 0x2a2630
+const PICKGUARD_BEVEL = 0.001
 
-const {
-  bodyThickness,
-  bodyBevel,
-  neckStart,
-  nutX,
-  bridgeX,
-  neckWidth,
-  neckThickness,
-  fretboardThickness,
-  stringSpacing,
-  stringRadius,
-  stringHeight,
-  fretCount,
-  fretWidth,
-  neckPickupX,
-  bridgePickupX,
-  pickupLength,
-  pluckX,
-  inlayRadius,
-  tunerRadius,
-  tunerKeyLength
-} = BASS_DIMENSIONS
+/** The instrument's sizes, and the heights and spacing worked out from them. */
+type Layout = StringedInstrumentDimensions & {
+  scaleLength: number
+  frontZ: number
+  fretboardTopZ: number
+  stringZ: number
+  stringY: (stringIndex: number) => number
+  fretX: (fret: number) => number
+}
 
-const scaleLength = nutX - bridgeX
-const frontZ = bodyThickness / 2
-const fretboardTopZ = frontZ + fretboardThickness
-const stringZ = fretboardTopZ + stringHeight
+const layoutFor = (dimensions: StringedInstrumentDimensions): Layout => {
+  const { nutX, bridgeX, bodyThickness, fretboardThickness, stringHeight } = dimensions
+  const scaleLength = nutX - bridgeX
+  const frontZ = bodyThickness / 2
+  const fretboardTopZ = frontZ + fretboardThickness
+  return {
+    ...dimensions,
+    scaleLength,
+    frontZ,
+    fretboardTopZ,
+    stringZ: fretboardTopZ + stringHeight,
+    stringY: (stringIndex) =>
+      ((dimensions.stringCount - 1) / 2 - stringIndex) * dimensions.stringSpacing,
+    fretX: (fret) => nutX - fretDistanceFromNut(fret, scaleLength)
+  }
+}
 
-const stringY = (stringIndex: number): number =>
-  ((STRING_COUNT - 1) / 2 - stringIndex) * stringSpacing
-
-const fretX = (fret: number): number => nutX - fretDistanceFromNut(fret, scaleLength)
-
-const lacquer = (color: number, finish: typeof BASS_FINISH): THREE.MeshPhysicalMaterial =>
+const lacquer = (color: number, finish: typeof INSTRUMENT_FINISH): THREE.MeshPhysicalMaterial =>
   new THREE.MeshPhysicalMaterial({ color, ...finish })
 
 const matte = (color: number): THREE.MeshStandardMaterial =>
@@ -101,13 +95,15 @@ const boxAt = (
  * @param thickness - The slab's depth, bevel included
  * @param backZ - Where its back face sits
  * @param material - Its finish
+ * @param bodyBevel - The largest rounding of its edges
  * @returns The slab
  */
 const slabFromOutline = (
   outline: [number, number][],
   thickness: number,
   backZ: number,
-  material: THREE.Material
+  material: THREE.Material,
+  bodyBevel: number
 ): THREE.Mesh => {
   const curve = new THREE.CatmullRomCurve3(
     outline.map(([x, y]) => new THREE.Vector3(x, y, 0)),
@@ -129,7 +125,8 @@ const slabFromOutline = (
   return shadowed(new THREE.Mesh(geometry, material))
 }
 
-const buildFrets = (material: THREE.Material): THREE.InstancedMesh => {
+const buildFrets = (layout: Layout, material: THREE.Material): THREE.InstancedMesh => {
+  const { fretWidth, neckWidth, fretCount, fretX, fretboardTopZ } = layout
   const frets = new THREE.InstancedMesh(
     new THREE.BoxGeometry(fretWidth, neckWidth, fretWidth),
     material,
@@ -143,8 +140,9 @@ const buildFrets = (material: THREE.Material): THREE.InstancedMesh => {
   return frets
 }
 
-const buildInlays = (): THREE.InstancedMesh => {
-  const dots = BASS_INLAY_FRETS.flatMap((fret) => {
+const buildInlays = (layout: Layout, inlayFrets: number[]): THREE.InstancedMesh => {
+  const { fretX, stringSpacing, inlayRadius, fretboardTopZ } = layout
+  const dots = inlayFrets.flatMap((fret) => {
     const x = (fretX(fret - 1) + fretX(fret)) / 2
     return fret === DOUBLE_INLAY_FRET
       ? [
@@ -154,7 +152,7 @@ const buildInlays = (): THREE.InstancedMesh => {
       : [[x, 0]]
   })
   const geometry = new THREE.CircleGeometry(inlayRadius, ROUND_SEGMENTS)
-  const inlays = new THREE.InstancedMesh(geometry, matte(BASS_COLORS.inlay), dots.length)
+  const inlays = new THREE.InstancedMesh(geometry, matte(INSTRUMENT_COLORS.inlay), dots.length)
   const placement = new THREE.Matrix4()
   dots.forEach(([x, y], index) => {
     inlays.setMatrixAt(index, placement.makeTranslation(x, y, fretboardTopZ + INLAY_LIFT))
@@ -162,8 +160,9 @@ const buildInlays = (): THREE.InstancedMesh => {
   return inlays
 }
 
-const buildStrings = (): THREE.Mesh[] =>
-  Array.from({ length: STRING_COUNT }, (_, stringIndex) => {
+const buildStrings = (layout: Layout): THREE.Mesh[] => {
+  const { stringCount, stringRadius, scaleLength, nutX, bridgeX, stringY, stringZ } = layout
+  return Array.from({ length: stringCount }, (_, stringIndex) => {
     const geometry = new THREE.CylinderGeometry(
       stringRadius,
       stringRadius,
@@ -173,11 +172,12 @@ const buildStrings = (): THREE.Mesh[] =>
     geometry.rotateZ(Math.PI / 2)
     const string = new THREE.Mesh(
       geometry,
-      new THREE.MeshBasicMaterial({ color: BASS_COLORS.string })
+      new THREE.MeshBasicMaterial({ color: INSTRUMENT_COLORS.string })
     )
     string.position.set((nutX + bridgeX) / 2, stringY(stringIndex), stringZ)
     return string
   })
+}
 
 const placeInstances = (
   mesh: THREE.InstancedMesh,
@@ -199,37 +199,45 @@ const FACING_FRONT = new THREE.Quaternion().setFromAxisAngle(
 )
 
 /**
- * Four tuners in a row on the bass side of the headstock: a post on the face, a key off the edge.
+ * The tuners in a row on the bass side of the headstock: a post on the face, a key off the edge.
+ * @param layout - The instrument's sizes
+ * @param spec - Where its tuners sit
  * @param chrome - The tuners' finish
  * @returns The posts and the keys
  */
-const buildTuners = (chrome: THREE.Material): THREE.InstancedMesh[] => {
+const buildTuners = (
+  layout: Layout,
+  spec: StringedInstrumentSpec,
+  chrome: THREE.Material
+): THREE.InstancedMesh[] => {
+  const { tunerRadius, tunerKeyLength, nutX, frontZ, neckThickness } = layout
+  const { tunerX: tunerXs, tunerY } = spec
   const postRadius = tunerRadius / 2
   const posts = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(postRadius, postRadius, TUNER_POST_HEIGHT, ROUND_SEGMENTS),
     chrome,
-    BASS_TUNER_X.length
+    tunerXs.length
   )
   const keys = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(tunerRadius, tunerRadius, TUNER_KEY_THICKNESS, ROUND_SEGMENTS),
     chrome,
-    BASS_TUNER_X.length
+    tunerXs.length
   )
   const keyStretch = new THREE.Vector3(1, 1, tunerKeyLength / (tunerRadius * 2))
   return [
     placeInstances(
       posts,
-      BASS_TUNER_X.map((tunerX) => ({
-        position: new THREE.Vector3(nutX + tunerX, BASS_TUNER_Y, frontZ + TUNER_POST_HEIGHT / 2)
+      tunerXs.map((tunerX) => ({
+        position: new THREE.Vector3(nutX + tunerX, tunerY, frontZ + TUNER_POST_HEIGHT / 2)
       })),
       FACING_FRONT
     ),
     placeInstances(
       keys,
-      BASS_TUNER_X.map((tunerX) => ({
+      tunerXs.map((tunerX) => ({
         position: new THREE.Vector3(
           nutX + tunerX,
-          BASS_TUNER_Y + tunerKeyLength,
+          tunerY + tunerKeyLength,
           frontZ - neckThickness / 2
         ),
         scale: keyStretch
@@ -240,12 +248,19 @@ const buildTuners = (chrome: THREE.Material): THREE.InstancedMesh[] => {
 }
 
 /**
- * The chrome plate on the treble side with its volume, volume and tone knobs.
+ * The chrome plate on the treble side with its volume and tone knobs.
+ * @param spec - Where the plate sits and how many knobs it has
+ * @param frontZ - The body's face
  * @param chrome - The plate's finish
  * @returns The plate, placed on the body
  */
-const buildControlPlate = (chrome: THREE.Material): THREE.Group => {
-  const { x, y, length, width, turn } = BASS_CONTROL_PLATE
+const buildControlPlate = (
+  spec: StringedInstrumentSpec,
+  frontZ: number,
+  chrome: THREE.Material
+): THREE.Group => {
+  const { x, y, length, width, turn } = spec.controlPlate
+  const knobCount = spec.knobCount
   const plate = new THREE.Group()
   plate.position.set(x, y, frontZ)
   plate.rotation.z = turn
@@ -253,15 +268,15 @@ const buildControlPlate = (chrome: THREE.Material): THREE.Group => {
   const knobs = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(knobRadius, knobRadius * KNOB_TAPER, KNOB_HEIGHT, ROUND_SEGMENTS),
     chrome,
-    BASS_KNOB_COUNT
+    knobCount
   )
   plate.add(
     boxAt([length, width, PLATE_THICKNESS], [0, 0, PLATE_THICKNESS / 2], chrome),
     placeInstances(
       knobs,
-      Array.from({ length: BASS_KNOB_COUNT }, (_, index) => ({
+      Array.from({ length: knobCount }, (_, index) => ({
         position: new THREE.Vector3(
-          ((index + 1) / (BASS_KNOB_COUNT + 1) - 1 / 2) * length,
+          ((index + 1) / (knobCount + 1) - 1 / 2) * length,
           0,
           PLATE_THICKNESS + KNOB_HEIGHT / 2
         )
@@ -273,19 +288,47 @@ const buildControlPlate = (chrome: THREE.Material): THREE.Group => {
 }
 
 /**
- * Builds a four string offset waist jazz bass from primitives: a clearcoated body with rounded
- * edges, a maple neck and its fretboard with dot inlays and frets at their equal tempered places,
- * a flared headstock with four tuners in a row, two single coil pickups, a chrome bridge and
- * control plate, and the strings. It is one unit long from the body's centre to the headstock
- * tip, so the caller sizes it to the player.
- * @returns The bass, and the points on it a fretting and a plucking hand reach for
+ * Builds a bass or a guitar from primitives: a clearcoated body with rounded edges, a neck and
+ * its fretboard with dot inlays and frets at their equal tempered places, a flared headstock with
+ * its tuners in a row, single coil pickups, a bridge, a chrome control plate, and the strings. It
+ * is one unit long from the body's centre to the headstock tip, so the caller sizes it to the
+ * player.
+ * @param spec - The instrument's shape, sizes, finish and string count
+ * @param bodyColor - The body's colour, when it is not the spec's own
+ * @returns The instrument, and the points on it a fretting and a plucking hand reach for
  */
-export const buildBassModel = (): BassModel => {
+export const buildStringedInstrument = (
+  spec: StringedInstrumentSpec,
+  bodyColor = spec.colors.body
+): StringedInstrument => {
+  const layout = layoutFor(spec.dimensions)
+  const {
+    bodyThickness,
+    bodyBevel,
+    neckStart,
+    nutX,
+    bridgeX,
+    neckWidth,
+    neckThickness,
+    fretboardThickness,
+    stringHeight,
+    neckPickupX,
+    bridgePickupX,
+    pickupLength,
+    pluckX,
+    frontZ,
+    stringZ,
+    stringY,
+    fretX
+  } = layout
   const group = new THREE.Group()
-  group.name = 'bass'
-  const chrome = new THREE.MeshStandardMaterial({ color: BASS_COLORS.chrome, ...BASS_CHROME })
-  const neckFinish = lacquer(BASS_COLORS.neck, BASS_WOOD_FINISH)
-  const pickupMaterial = matte(BASS_COLORS.pickup)
+  group.name = spec.name
+  const chrome = new THREE.MeshStandardMaterial({
+    color: INSTRUMENT_COLORS.chrome,
+    ...INSTRUMENT_CHROME
+  })
+  const neckFinish = lacquer(spec.colors.neck, INSTRUMENT_WOOD_FINISH)
+  const pickupMaterial = matte(spec.colors.pickup)
   const neckLength = nutX - neckStart
   const pickup = (x: number): THREE.Mesh =>
     boxAt(
@@ -293,15 +336,31 @@ export const buildBassModel = (): BassModel => {
       [x, 0, frontZ + (stringHeight * PICKUP_HEIGHT_TO_STRING) / 2],
       pickupMaterial
     )
+  const pickupXs =
+    spec.dimensions.stringCount > 4
+      ? [neckPickupX, GUITAR_MIDDLE_PICKUP_X, bridgePickupX]
+      : [neckPickupX, bridgePickupX]
 
-  const strings = buildStrings()
+  const strings = buildStrings(layout)
   group.add(
     slabFromOutline(
-      BASS_BODY_OUTLINE,
+      spec.bodyOutline,
       bodyThickness,
       -bodyThickness / 2,
-      lacquer(BASS_COLORS.body, BASS_FINISH)
+      lacquer(bodyColor, INSTRUMENT_FINISH),
+      bodyBevel
     ),
+    ...(spec.pickguardOutline
+      ? [
+          slabFromOutline(
+            spec.pickguardOutline,
+            PICKGUARD_THICKNESS,
+            frontZ,
+            matte(PICKGUARD_COLOR),
+            PICKGUARD_BEVEL
+          )
+        ]
+      : []),
     boxAt(
       [neckLength, neckWidth, neckThickness],
       [neckStart + neckLength / 2, 0, frontZ - neckThickness / 2],
@@ -310,25 +369,25 @@ export const buildBassModel = (): BassModel => {
     boxAt(
       [neckLength, neckWidth, fretboardThickness],
       [neckStart + neckLength / 2, 0, frontZ + fretboardThickness / 2],
-      lacquer(BASS_COLORS.fretboard, BASS_WOOD_FINISH)
+      lacquer(spec.colors.fretboard, INSTRUMENT_WOOD_FINISH)
     ),
     slabFromOutline(
-      BASS_HEADSTOCK_OUTLINE.map(([x, y]) => [nutX + x, y]),
+      spec.headstockOutline.map(([x, y]) => [nutX + x, y]),
       neckThickness * HEADSTOCK_THICKNESS_TO_NECK,
       frontZ - neckThickness * HEADSTOCK_THICKNESS_TO_NECK,
-      neckFinish
+      neckFinish,
+      bodyBevel
     ),
-    pickup(neckPickupX),
-    pickup(bridgePickupX),
+    ...pickupXs.map(pickup),
     boxAt(
       [BRIDGE_LENGTH, neckWidth * BRIDGE_WIDTH_TO_NECK, stringHeight],
       [bridgeX - BRIDGE_LENGTH / 2, 0, frontZ + stringHeight / 2],
       neckFinish
     ),
-    buildControlPlate(chrome),
-    buildFrets(chrome),
-    buildInlays(),
-    ...buildTuners(chrome),
+    buildControlPlate(spec, frontZ, chrome),
+    buildFrets(layout, chrome),
+    buildInlays(layout, spec.inlayFrets),
+    ...buildTuners(layout, spec, chrome),
     ...strings
   )
 
@@ -352,5 +411,16 @@ export const buildBassModel = (): BassModel => {
     )
   }
 
-  return { group, strings, fretPoint, pluckPoint, thumbPoint, dispose: () => disposeObject(group) }
+  return {
+    group,
+    strings,
+    strapButtons: [
+      new THREE.Vector3(...spec.strapButtons.horn),
+      new THREE.Vector3(...spec.strapButtons.endPin)
+    ],
+    fretPoint,
+    pluckPoint,
+    thumbPoint,
+    dispose: () => disposeObject(group)
+  }
 }

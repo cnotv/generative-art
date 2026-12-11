@@ -204,3 +204,46 @@ the two fought over every pixel, a checker that flickered as the lamp turned and
 on a phone's shallower depth buffer. The beam also fades in just past the lens: at a cone's tip every side
 meets in one point, and fading each side by how squarely it faces the viewer turned that point
 into a fan of stripes that wheeled round as the lamp moved, so the beam starts a little below it.
+
+## The band
+
+The bassist became one member of a band of four: up to two guitarists, the bassist and a drummer.
+Each song names the sounds every stringed part plays on, one list per guitarist, because a
+guitar part often switches sound inside a song (a chord sample for the riff, a muted one for the
+break). The drums need no list: a drum sound is recognised by its own name once the kit prefix
+is dropped, so `bd`, `garagekit_kick` and `linndrum_bd` all land on the kick. Claps and rim
+clicks are played on the snare, and a sound the kit has no piece for is left to the mix.
+
+```mermaid
+flowchart LR
+  Haps[Strudel haps] --> Bass[bass sound]
+  Haps --> Guitar1[guitar 1 sounds]
+  Haps --> Guitar2[guitar 2 sounds]
+  Haps --> Kit[drum name to kit piece]
+  Bass --> StringRig[string player rig]
+  Guitar1 --> StringRig
+  Guitar2 --> StringRig
+  Kit --> Drummer[drummer rig]
+```
+
+The guitar is the bass builder with another spec: six strings, a shorter neck, a rounder body and
+three pickups, sized so the arms reach the same way, which let the guitarists reuse the bassist's
+fretting and plucking unchanged. The controls only offer the members a song has a part for, so a
+song with one guitar part never shows a second guitarist.
+
+The drummer exposed a trap the bassist had hidden. Seating a character is a fixed leg pose, so it
+was set once when the rig was built, and the drummer stood up again on the first frame: something
+between frames puts the legs back. The bassist never showed it because its knee bounce rewrites
+the legs every frame anyway. A pose that must hold is reapplied every frame, not set once.
+
+The guitarists are not bassists with a different body. A guitar neck is wider and the body bigger
+for its length, so the same hand grips read as a bass: the guitar's fretting hand keeps its
+fingers arched in a chord grip, and its picking hand pinches a pick and sweeps it across every
+string the chord uses, down on one chord and up on the next, instead of plucking one string with a
+finger. Each grip belongs to the instrument's spec, so a new instrument brings its own hands.
+
+Moving alike made the band look like one animation four times, so each member has their own
+style: which way the head turns, how fast the follower swings, and how much each kind of sound
+drives it. The rhythm guitarist is driven by their own riff and bangs their head, the lead
+guitarist sways slowly and tilts sideways, almost deaf to the drums, the bassist is locked to the
+kick, and the drummer rocks on every hit.

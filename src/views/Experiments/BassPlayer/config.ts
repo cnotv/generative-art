@@ -1,17 +1,17 @@
 import type { SetupConfig } from '@webgamekit/threejs'
 import type { CoordinateTuple } from '@webgamekit/animation'
 import type { HandPoseDefinition } from '@webgamekit/rig'
-import type { BassSong } from './types'
+import type { BandMember, BandSong, DrumPiece, NodStyle, StringedInstrumentSpec } from './types'
 
 export const CHARACTER_MODEL_PATH = 'character2.fbx'
 export const CHARACTER_SCALE = 0.038
 
-/** Where the camera aims: the bass, at the character's belly. */
-export const VIEW_TARGET: CoordinateTuple = [0, 3.4, 0]
+/** Where the camera aims: the middle of the band, at chest height. */
+export const VIEW_TARGET: CoordinateTuple = [0, 3.6, -0.8]
 
 export const SETUP_CONFIG: SetupConfig = {
   scene: { backgroundColor: 0x2b2838 },
-  camera: { position: [1.6, 4.2, 9.5], fov: 50, lookAt: VIEW_TARGET },
+  camera: { position: [0, 5.5, 15.5], fov: 50, lookAt: VIEW_TARGET },
   ground: { size: 60, color: 0x4a4458, position: [0, 0, 0] },
   sky: false,
   lights: {
@@ -28,7 +28,7 @@ export const SETUP_CONFIG: SetupConfig = {
 }
 
 /** The stage fades into the dark backdrop: fog in the background colour, from near to far. */
-export const STAGE_FADE = { color: 0x2b2838, near: 11, far: 26 }
+export const STAGE_FADE = { color: 0x2b2838, near: 18, far: 36 }
 
 /**
  * The stage lamps, each a real spotlight with its own model: a row on a truss behind the player
@@ -103,8 +103,8 @@ export const STAGE_LAMPS = [
     phase: 4.4
   }
 ]
-/** Where the lamps aim: round the player, wandering this far either side, in world units. */
-export const STAGE_LAMP_AIM = { center: [0, 1.5, 0], wander: [3, 2] }
+/** Where the lamps aim: round the band, wandering this far either side, in world units. */
+export const STAGE_LAMP_AIM = { center: [0, 1.5, -0.5], wander: [5, 3] }
 export const STAGE_LAMP_SHAPE = {
   housingRadius: 0.4,
   housingLength: 0.6,
@@ -121,161 +121,347 @@ export const STAGE_LAMP_SHAPE = {
 export const STAGE_TRUSS_COLOR = 0x3a3646
 
 /**
- * The rock, funk and jazz songs of `@webgamekit/strudel-editor`, each with the sound its bass line plays on:
- * the guitar often doubles the riff on the same notes, so the sound is what tells them apart.
+ * The rock, funk and jazz songs of `@webgamekit/strudel-editor`, with the sounds each band member
+ * plays: the guitar often doubles the bass riff on the same notes, so the sound is what tells
+ * them apart. A song offers a guitarist for each list of guitar sounds it has, at most two.
  */
-export const BASS_SONGS: BassSong[] = [
-  { id: 'dust-and-diesel', bassSound: 'gm_electric_bass_pick' },
-  { id: 'sun-bleached', bassSound: 'fuzzbass' },
-  { id: 'rust-and-rain', bassSound: 'sawtooth' },
-  { id: 'paper-skies', bassSound: 'grungebass_note' },
-  { id: 'uptown-strut', bassSound: 'gm_slap_bass_1' },
-  { id: 'late-fusion', bassSound: 'gm_slap_bass_1' }
+export const BAND_SONGS: BandSong[] = [
+  {
+    id: 'dust-and-diesel',
+    bassSound: 'gm_electric_bass_pick',
+    guitarSounds: [['gm_overdriven_guitar'], ['gm_distortion_guitar']],
+    hasDrums: true
+  },
+  {
+    id: 'sun-bleached',
+    bassSound: 'fuzzbass',
+    guitarSounds: [['stoner_chord', 'stoner_mute'], ['stoner_note']],
+    hasDrums: true
+  },
+  {
+    id: 'rust-and-rain',
+    bassSound: 'sawtooth',
+    guitarSounds: [['gm_electric_guitar_clean', 'gm_overdriven_guitar'], ['gm_distortion_guitar']],
+    hasDrums: true
+  },
+  {
+    id: 'paper-skies',
+    bassSound: 'grungebass_note',
+    guitarSounds: [['jangle_note', 'campfire_chord', 'seattle_chord'], ['seattle_note']],
+    hasDrums: true
+  },
+  {
+    id: 'uptown-strut',
+    bassSound: 'gm_slap_bass_1',
+    guitarSounds: [['gm_electric_guitar_muted']],
+    hasDrums: true
+  },
+  {
+    id: 'late-fusion',
+    bassSound: 'gm_slap_bass_1',
+    guitarSounds: [['gm_electric_guitar_clean']],
+    hasDrums: true
+  }
 ]
 export const DEFAULT_SONG_ID = 'uptown-strut'
 /**
- * The page's query can pick the song, `?song=late-fusion`, and turn autoplay off with
- * `?autoplay=false`; it plays on its own by default.
+ * The page's query can pick the song, `?song=late-fusion`, the band members on stage,
+ * `?band=bass,drums`, and turn autoplay off with `?autoplay=false`; it plays on its own by
+ * default, with every member the song has.
  */
 export const SONG_QUERY = 'song'
+export const BAND_QUERY = 'band'
 export const AUTOPLAY_QUERY = 'autoplay'
 export const AUTOPLAY_BY_DEFAULT = true
 
-/** Standard four string tuning, E1 A1 D2 G2, lowest string first. */
-export const OPEN_STRING_NOTES = [28, 33, 38, 43]
-
-/** The bass's overall length, as a fraction of the character's height. */
-export const BASS_LENGTH_TO_HEIGHT = 0.5
-
+/** The band, in the order the controls list it. */
+export const BAND_MEMBERS: BandMember[] = ['guitar1', 'bass', 'guitar2', 'drums']
+export const BAND_MEMBER_LABELS: Record<BandMember, string> = {
+  guitar1: 'Guitar 1',
+  guitar2: 'Guitar 2',
+  bass: 'Bass',
+  drums: 'Drums'
+}
 /**
- * The bass is built one unit long along +X, from the body's centre to the headstock tip,
- * with the strings facing +Z. Every size below is in that unit.
+ * Where each member stands, in world units: the first guitarist and the bassist on the left,
+ * the second guitarist on the right, and the drummer behind, in the gap between them so the
+ * kit is never hidden.
  */
-export const BASS_DIMENSIONS = {
-  bodyThickness: 0.045,
-  bodyBevel: 0.008,
-  neckStart: 0.12,
-  nutX: 0.84,
-  bridgeX: -0.12,
-  neckWidth: 0.042,
-  neckThickness: 0.022,
-  fretboardThickness: 0.006,
-  headstockLength: 0.16,
-  headstockWidth: 0.07,
-  stringSpacing: 0.0092,
-  stringRadius: 0.0012,
-  stringHeight: 0.006,
-  fretCount: 20,
-  fretWidth: 0.003,
-  neckPickupX: 0.035,
-  bridgePickupX: -0.07,
-  pickupLength: 0.018,
-  pluckX: -0.015,
-  inlayRadius: 0.0035,
-  tunerRadius: 0.006,
-  tunerKeyLength: 0.022
+export const BAND_POSITIONS: Record<BandMember, CoordinateTuple> = {
+  guitar1: [-6.6, 0, 1.4],
+  bass: [-3.5, 0, 0.6],
+  guitar2: [4.8, 0, 1.2],
+  drums: [0.4, 0, -2.6]
+}
+/** Each guitarist's guitar body colour; the bass keeps its gloss black. */
+export const GUITAR_BODY_COLORS: Record<'guitar1' | 'guitar2', number> = {
+  guitar1: 0xd7a1a8,
+  guitar2: 0xa9b4e0
 }
 
 /**
- * The offset waist body of a classic four string jazz bass, as (x, y) points round its outline in
- * the bass's unit: the bass side horn (+y, the low E side) reaches further up the neck than the
- * treble horn, and the waist is set off center. The outline is smoothed through these points.
+ * The offset waist four string jazz bass, built one unit long from the body's centre to the
+ * headstock tip, strings facing +Z, every size in that unit. Its outline has the bass side horn
+ * (+y, the low E side) reaching further up the neck than the treble horn, and the waist set off
+ * centre. Standard tuning, E1 A1 D2 G2.
  */
-export const BASS_BODY_OUTLINE: [number, number][] = [
-  [-0.25, 0.0],
-  [-0.235, -0.1],
-  [-0.17, -0.155],
-  [-0.08, -0.155],
-  [-0.02, -0.12],
-  [0.04, -0.105],
-  [0.11, -0.125],
-  [0.16, -0.11],
-  [0.165, -0.08],
-  [0.135, -0.055],
-  [0.1, -0.03],
-  [0.1, 0.03],
-  [0.15, 0.05],
-  [0.2, 0.075],
-  [0.245, 0.1],
-  [0.235, 0.13],
-  [0.17, 0.13],
-  [0.08, 0.105],
-  [0.01, 0.12],
-  [-0.08, 0.155],
-  [-0.17, 0.15],
-  [-0.235, 0.1]
-]
-
-/** The headstock, from the nut, flaring to the bass side where the four tuners sit in a row. */
-export const BASS_HEADSTOCK_OUTLINE: [number, number][] = [
-  [0, -0.021],
-  [0.06, -0.027],
-  [0.13, -0.022],
-  [0.16, 0.0],
-  [0.155, 0.04],
-  [0.12, 0.05],
-  [0.05, 0.05],
-  [0.015, 0.032],
-  [0, 0.021]
-]
-export const BASS_TUNER_Y = 0.036
-export const BASS_TUNER_X = [0.035, 0.065, 0.095, 0.125]
-/** Frets with a dot inlay; the twelfth gets two. */
-export const BASS_INLAY_FRETS = [3, 5, 7, 9, 12, 15, 17, 19]
-/** The jazz bass control plate on the treble side: centre, length, width and turn, in the bass's unit. */
-export const BASS_CONTROL_PLATE = { x: -0.14, y: -0.105, length: 0.11, width: 0.028, turn: -0.35 }
-export const BASS_KNOB_COUNT = 3
+export const BASS_SPEC: StringedInstrumentSpec = {
+  name: 'bass',
+  dimensions: {
+    stringCount: 4,
+    bodyThickness: 0.045,
+    bodyBevel: 0.008,
+    neckStart: 0.12,
+    nutX: 0.84,
+    bridgeX: -0.12,
+    neckWidth: 0.042,
+    neckThickness: 0.022,
+    fretboardThickness: 0.006,
+    stringSpacing: 0.0092,
+    stringRadius: 0.0012,
+    stringHeight: 0.006,
+    fretCount: 20,
+    fretWidth: 0.003,
+    neckPickupX: 0.035,
+    bridgePickupX: -0.07,
+    pickupLength: 0.018,
+    pluckX: -0.015,
+    inlayRadius: 0.0035,
+    tunerRadius: 0.006,
+    tunerKeyLength: 0.022
+  },
+  bodyOutline: [
+    [-0.25, 0.0],
+    [-0.235, -0.1],
+    [-0.17, -0.155],
+    [-0.08, -0.155],
+    [-0.02, -0.12],
+    [0.04, -0.105],
+    [0.11, -0.125],
+    [0.16, -0.11],
+    [0.165, -0.08],
+    [0.135, -0.055],
+    [0.1, -0.03],
+    [0.1, 0.03],
+    [0.15, 0.05],
+    [0.2, 0.075],
+    [0.245, 0.1],
+    [0.235, 0.13],
+    [0.17, 0.13],
+    [0.08, 0.105],
+    [0.01, 0.12],
+    [-0.08, 0.155],
+    [-0.17, 0.15],
+    [-0.235, 0.1]
+  ],
+  headstockOutline: [
+    [0, -0.021],
+    [0.06, -0.027],
+    [0.13, -0.022],
+    [0.16, 0.0],
+    [0.155, 0.04],
+    [0.12, 0.05],
+    [0.05, 0.05],
+    [0.015, 0.032],
+    [0, 0.021]
+  ],
+  tunerX: [0.035, 0.065, 0.095, 0.125],
+  tunerY: 0.036,
+  inlayFrets: [3, 5, 7, 9, 12, 15, 17, 19],
+  controlPlate: { x: -0.14, y: -0.105, length: 0.11, width: 0.028, turn: -0.35 },
+  knobCount: 3,
+  colors: { body: 0x060608, neck: 0xc98a4b, fretboard: 0x4a3528, pickup: 0x2a2630 },
+  strapButtons: { horn: [0.24, 0.115, -0.01], endPin: [-0.258, 0, 0] },
+  hands: {
+    // The fretting hand closes round the neck; the plucking hand points two fingers.
+    fretPose: {
+      thumb: [0.2, 0.2, 0.1],
+      index: [0.8, 1.4, 0.9],
+      middle: [0.8, 1.4, 0.9],
+      ring: [0.8, 1.4, 0.9],
+      pinky: [0.8, 1.4, 0.9]
+    },
+    pluckPose: {
+      thumb: [0.7, 0.6, 0.5],
+      index: [0.4, 0.4, 0.2],
+      middle: [0.4, 0.4, 0.2],
+      ring: [1.2, 1.1, 0.9],
+      pinky: [1.1, 1.0, 0.8]
+    },
+    fretWristOffset: [-0.037, -0.125, -0.025],
+    pluckWristOffset: [0.05, 0.113, 0.063],
+    fretKnuckleOffset: [0, -0.056, 0.025],
+    usesPick: false
+  },
+  openStringNotes: [28, 33, 38, 43],
+  lengthToHeight: 0.4,
+  holdOffset: [-0.12, -0.135, 0.075]
+}
 
 /**
- * A mirror gloss black body: a smooth base under a clearcoat keeps reflections crisp, where a
+ * A Stratocaster style six string guitar, in the same unit as the bass but shorter and with a
+ * much bigger body: a short bolt on neck, double cutaways with a long bass side horn, a white
+ * pickguard carrying three single coils, six tuners in a row on the headstock and a tremolo
+ * bridge. Standard tuning, E2 A2 D3 G3 B3 E4. Its body colour is each guitarist's own.
+ */
+export const GUITAR_SPEC: StringedInstrumentSpec = {
+  name: 'guitar',
+  dimensions: {
+    stringCount: 6,
+    bodyThickness: 0.06,
+    bodyBevel: 0.014,
+    neckStart: 0.12,
+    nutX: 0.7,
+    bridgeX: -0.1,
+    neckWidth: 0.056,
+    neckThickness: 0.028,
+    fretboardThickness: 0.007,
+    stringSpacing: 0.0088,
+    stringRadius: 0.0008,
+    stringHeight: 0.007,
+    fretCount: 21,
+    fretWidth: 0.003,
+    neckPickupX: 0.04,
+    bridgePickupX: -0.07,
+    pickupLength: 0.02,
+    pluckX: -0.03,
+    inlayRadius: 0.004,
+    tunerRadius: 0.0065,
+    tunerKeyLength: 0.018
+  },
+  bodyOutline: [
+    [-0.3, 0.0],
+    [-0.29, -0.09],
+    [-0.24, -0.16],
+    [-0.15, -0.19],
+    [-0.05, -0.17],
+    [0.02, -0.13],
+    [0.08, -0.135],
+    [0.14, -0.17],
+    [0.2, -0.17],
+    [0.22, -0.14],
+    [0.17, -0.09],
+    [0.13, -0.05],
+    [0.13, 0.05],
+    [0.17, 0.09],
+    [0.24, 0.15],
+    [0.27, 0.19],
+    [0.24, 0.21],
+    [0.17, 0.19],
+    [0.08, 0.14],
+    [0.0, 0.14],
+    [-0.06, 0.17],
+    [-0.15, 0.19],
+    [-0.24, 0.16],
+    [-0.29, 0.09]
+  ],
+  pickguardOutline: [
+    [-0.2, -0.04],
+    [-0.2, -0.13],
+    [-0.12, -0.15],
+    [-0.04, -0.12],
+    [0.05, -0.1],
+    [0.11, -0.07],
+    [0.12, 0.0],
+    [0.12, 0.06],
+    [0.2, 0.13],
+    [0.11, 0.11],
+    [0.0, 0.1],
+    [-0.1, 0.12],
+    [-0.19, 0.1]
+  ],
+  headstockOutline: [
+    [0, -0.028],
+    [0.06, -0.034],
+    [0.13, -0.03],
+    [0.17, -0.012],
+    [0.17, 0.03],
+    [0.14, 0.05],
+    [0.06, 0.05],
+    [0.02, 0.035],
+    [0, 0.028]
+  ],
+  tunerX: [0.025, 0.048, 0.071, 0.094, 0.117, 0.14],
+  tunerY: 0.04,
+  inlayFrets: [3, 5, 7, 9, 12, 15, 17, 19, 21],
+  controlPlate: { x: -0.17, y: -0.11, length: 0.1, width: 0.03, turn: -0.4 },
+  knobCount: 3,
+  colors: { body: 0xd7a1a8, neck: 0xd9a560, fretboard: 0x3a2a20, pickup: 0xf1ece0 },
+  strapButtons: { horn: [0.255, 0.2, -0.01], endPin: [-0.3, 0, 0] },
+  hands: {
+    // A chord grip: the fingers stay arched over the neck, spread, and the thumb hooks behind it.
+    fretPose: {
+      thumb: [0.15, 0.15, 0.1],
+      index: [0.65, 1.0, 0.7],
+      middle: [0.7, 1.1, 0.75],
+      ring: [0.75, 1.1, 0.8],
+      pinky: [0.8, 1.0, 0.8]
+    },
+    // The pick is pinched between the thumb and the side of the index; the rest of the hand
+    // is loosely curled, as a strummer's is.
+    pluckPose: {
+      thumb: [0.5, 0.45, 0.35],
+      index: [0.55, 0.7, 0.4],
+      middle: [0.9, 1.0, 0.8],
+      ring: [1.0, 1.0, 0.8],
+      pinky: [1.0, 1.0, 0.8]
+    },
+    fretWristOffset: [-0.036, -0.12, -0.024],
+    pluckWristOffset: [0.05, 0.1, 0.06],
+    fretKnuckleOffset: [0, -0.054, 0.025],
+    usesPick: true
+  },
+  openStringNotes: [40, 45, 50, 55, 59, 64],
+  lengthToHeight: 0.4,
+  holdOffset: [-0.12, -0.2, 0.075]
+}
+
+/** The middle pickup a guitar has between its neck and bridge ones, in the instrument's unit. */
+export const GUITAR_MIDDLE_PICKUP_X = -0.015
+
+/**
+ * A mirror gloss body: a smooth base under a clearcoat keeps reflections crisp, where a
  * rough base blurs the bright room across the whole body and reads as grey. The neck, headstock
  * and bridge are lacquered wood, glossy too. Chrome for the metal hardware.
  */
-export const BASS_FINISH = {
+export const INSTRUMENT_FINISH = {
   roughness: 0.08,
   clearcoat: 1,
   clearcoatRoughness: 0.02,
   envMapIntensity: 0.7
 }
-export const BASS_WOOD_FINISH = {
+export const INSTRUMENT_WOOD_FINISH = {
   roughness: 0.3,
   clearcoat: 1,
   clearcoatRoughness: 0.06,
   envMapIntensity: 0.6
 }
-export const BASS_CHROME = { metalness: 1, roughness: 0.18 }
+export const INSTRUMENT_CHROME = { metalness: 1, roughness: 0.08, envMapIntensity: 2.5 }
 
-export const BASS_COLORS = {
-  body: 0x060608,
-  neck: 0xc98a4b,
-  fretboard: 0x4a3528,
+/** The parts every stringed instrument shares the colour of. */
+export const INSTRUMENT_COLORS = {
   fret: 0xd8d4cc,
   inlay: 0xf1ece0,
   chrome: 0xdfe2ea,
-  pickup: 0x2a2630,
   string: 0xd8d4cc,
   activeString: 0xfff1b8
 }
 
-/** Where the bass hangs on the body, in the spine bone's world frame at rest, in character heights. */
-export const BASS_HOLD_OFFSET: CoordinateTuple = [-0.12, -0.135, 0.075]
 /** The neck rises toward the left hand, and swings forward so the arm can reach the nut, in radians. */
-export const BASS_NECK_TILT = 0.45
-export const BASS_NECK_YAW = -0.15
+export const INSTRUMENT_NECK_TILT = 0.45
+export const INSTRUMENT_NECK_YAW = -0.15
 /**
  * The chest bone the bass hangs from: the one the shoulders hang off too, so the bass sways with
  * the body on the beat and the arms never stretch to keep up with it.
  */
-export const BASS_HOLD_BONE = 'mixamorigSpine2'
+export const INSTRUMENT_HOLD_BONE = 'mixamorigSpine2'
 
 /**
  * The strap runs from the button on the bass side horn, over the left shoulder and across the
- * back, round the right hip to the end pin. Buttons are in the bass's unit. Each body waypoint
+ * back, round the right hip to the end pin. The buttons are the instrument's own. Each body waypoint
  * is a bone and a direction out from it, in character heights: the strap is laid where a ray
  * along that direction meets the skin, so it rests on the shoulder and back of any character.
  */
-export const STRAP_HORN_BUTTON: CoordinateTuple = [0.24, 0.115, -0.01]
-export const STRAP_END_PIN: CoordinateTuple = [-0.258, 0, 0]
 export const STRAP_WAYPOINTS: { bone: string; offset: CoordinateTuple }[] = [
   { bone: 'mixamorigSpine2', offset: [0.04, 0.01, 0.1] },
   { bone: 'mixamorigLeftArm', offset: [-0.012, 0.03, 0.05] },
@@ -308,18 +494,6 @@ export const STRAP_RAY_START = 0.4
  */
 export const STRAP_SKIN_REACH = 0.1
 
-/**
- * First guesses for where each wrist sits relative to the fingertip that plays, in the bass's
- * own unit: the fretting wrist hangs behind and below the neck, the plucking wrist rests above
- * the strings. The solver refines them every frame until the fingertip lands on its point.
- */
-export const FRET_WRIST_OFFSET: CoordinateTuple = [-0.03, -0.1, -0.02]
-export const PLUCK_WRIST_OFFSET: CoordinateTuple = [0.04, 0.09, 0.05]
-/**
- * Where the fretting hand's lead knuckle sits relative to the note it presses, in the bass's unit:
- * below the neck's lower edge and a little in front of the board, so the fingers arch up over it.
- */
-export const FRET_KNUCKLE_OFFSET: CoordinateTuple = [0, -0.045, 0.02]
 /** How far the wrist may drift from its first guess before the target counts as out of reach. */
 export const WRIST_OFFSET_LIMIT = 0.3
 /** Arm solve and fingertip measure rounds per frame; the wrist correction carries over frames. */
@@ -389,12 +563,57 @@ export const RIGHT_HAND_BONE = 'mixamorigRightHand'
 export const NECK_BONE = 'mixamorigNeck'
 export const SPINE_BONE = 'mixamorigSpine1'
 
-/** Head nod and body sway at a full swing either way, in radians. */
-export const HEAD_NOD_ANGLE = 0.3
-export const SPINE_SWAY_ANGLE = 0.05
-/** How hard each sound in the mix pushes the nod: the kick leads, everything else nudges. */
-export const KICK_ACCENT = 1
-export const OTHER_ACCENT = 0.35
+/**
+ * How each member moves: the rhythm guitarist bangs their head hard and fast on their own riff,
+ * the lead guitarist sways slowly from side to side, turning their head, nearly ignoring the
+ * drums, the bassist nods steadily locked to the kick and the drummer rocks on every hit.
+ */
+export const NOD_STYLES: Record<BandMember, NodStyle> = {
+  guitar1: {
+    pitch: 0.4,
+    roll: 0.04,
+    yaw: 0,
+    spine: 0.08,
+    knees: 1.4,
+    frequency: 2,
+    ownWeight: 1,
+    kickWeight: 0.35,
+    otherWeight: 0.1
+  },
+  guitar2: {
+    pitch: 0.12,
+    roll: 0.3,
+    yaw: 0.2,
+    spine: 0.1,
+    knees: 0.4,
+    frequency: 0.9,
+    ownWeight: 1,
+    kickWeight: 0.1,
+    otherWeight: 0.1
+  },
+  bass: {
+    pitch: 0.28,
+    roll: 0,
+    yaw: 0.06,
+    spine: 0.05,
+    knees: 1,
+    frequency: 1.5,
+    ownWeight: 0.8,
+    kickWeight: 1,
+    otherWeight: 0.15
+  },
+  drums: {
+    pitch: 0.22,
+    roll: 0.1,
+    yaw: 0.1,
+    spine: 0.04,
+    knees: 0,
+    frequency: 1.8,
+    ownWeight: 1,
+    kickWeight: 1,
+    otherWeight: 0.2
+  }
+}
 /** A sound that started longer ago than this, in cycles, is too late to nod to. */
 export const ACCENT_LATE_WINDOW_CYCLES = 0.05
 /**
@@ -406,7 +625,6 @@ export const ACCENT_LATE_WINDOW_CYCLES = 0.05
  */
 export const NOD_ATTACK_SECONDS = 0.09
 export const NOD_RELEASE_SPEED = 4
-export const NOD_FREQUENCY = 1.5
 export const NOD_CENTER_SECONDS = 1.2
 export const NOD_LEVEL_DECAY_SECONDS = 2.5
 /** How quickly the measured peak rises to a bigger swing, in seconds; never instantly, so it never jolts. */
@@ -415,22 +633,6 @@ export const NOD_LEVEL_RISE_SECONDS = 0.25
 export const NOD_LEVEL_FLOOR = 0.12
 /** The longest time step the spring takes at once, in seconds, so a slow frame cannot fling it. */
 export const NOD_MAX_STEP = 1 / 30
-
-/** The fretting hand closes round the neck; the plucking hand points two fingers. */
-export const FRET_HAND_POSE: HandPoseDefinition = {
-  thumb: [0.2, 0.2, 0.1],
-  index: [0.8, 1.4, 0.9],
-  middle: [0.8, 1.4, 0.9],
-  ring: [0.8, 1.4, 0.9],
-  pinky: [0.8, 1.4, 0.9]
-}
-export const PLUCK_HAND_POSE: HandPoseDefinition = {
-  thumb: [0.7, 0.6, 0.5],
-  index: [0.4, 0.4, 0.2],
-  middle: [0.4, 0.4, 0.2],
-  ring: [1.2, 1.1, 0.9],
-  pinky: [1.1, 1.0, 0.8]
-}
 
 /**
  * While the song loads, the character holds one palm out to the audience, asking them to wait,
@@ -470,3 +672,155 @@ export const WAITING_EAR_HAND_POSE: HandPoseDefinition = {
 }
 /** How quickly the character eases into the waiting pose and back to playing, per second. */
 export const WAITING_BLEND_SPEED = 4
+/** Who holds up the stop hand while a song loads: the first of these on stage, and only them. */
+export const WAITING_SIGNAL_PREFERENCE: BandMember[] = ['bass', 'guitar1', 'guitar2']
+
+/**
+ * Which kit piece each drum sound belongs to, by its name without a kit prefix: `bd`,
+ * `garagekit_kick` and `linndrum_bd` are all the kick. Claps and rim clicks are played on the
+ * snare. A sound that matches none, a shaker or a cowbell, is left to the mix.
+ */
+export const DRUM_SOUND_PATTERNS: { piece: DrumPiece; pattern: RegExp }[] = [
+  { piece: 'kick', pattern: /(?:^|_)(?:bd|kick)$/i },
+  { piece: 'snare', pattern: /(?:^|_)(?:sd|snare|cp|clap|rim|rimshot)$/i },
+  { piece: 'hihat', pattern: /(?:^|_)(?:hh|oh|hatclosed|hatopen)$/i },
+  { piece: 'highTom', pattern: /(?:^|_)(?:ht|tomhi)$/i },
+  { piece: 'lowTom', pattern: /(?:^|_)(?:mt|tommid)$/i },
+  { piece: 'floorTom', pattern: /(?:^|_)(?:lt|tomlow)$/i },
+  { piece: 'crash', pattern: /(?:^|_)(?:cr|crash)$/i },
+  { piece: 'ride', pattern: /(?:^|_)(?:rd|ride)$/i }
+]
+
+/**
+ * The kit, round the drummer's stool, in character heights from the drummer's feet: x to the
+ * drummer's left, y up, z forward toward the audience. Each piece is a drum head or a cymbal of
+ * its radius, tilted toward the drummer by its tilt in radians, and the hand that plays it when
+ * that hand is free. The hi-hat sits on the left and is played open handed, so the arms never
+ * cross. The kick lies on its side and is played by the right foot.
+ */
+export const DRUM_KIT: Record<
+  Exclude<DrumPiece, 'kick'>,
+  {
+    position: CoordinateTuple
+    radius: number
+    tilt: number
+    hand: 'Left' | 'Right'
+    cymbal: boolean
+  }
+> = {
+  snare: { position: [0, 0.52, 0.36], radius: 0.1, tilt: 0.12, hand: 'Right', cymbal: false },
+  hihat: { position: [0.28, 0.58, 0.28], radius: 0.1, tilt: 0.05, hand: 'Left', cymbal: true },
+  highTom: { position: [0.13, 0.6, 0.47], radius: 0.085, tilt: 0.6, hand: 'Left', cymbal: false },
+  lowTom: { position: [-0.13, 0.6, 0.47], radius: 0.09, tilt: 0.6, hand: 'Right', cymbal: false },
+  floorTom: {
+    position: [-0.32, 0.48, 0.26],
+    radius: 0.12,
+    tilt: 0.05,
+    hand: 'Right',
+    cymbal: false
+  },
+  crash: { position: [0.36, 0.86, 0.46], radius: 0.12, tilt: 0.3, hand: 'Left', cymbal: true },
+  ride: { position: [-0.4, 0.76, 0.42], radius: 0.14, tilt: 0.3, hand: 'Right', cymbal: true }
+}
+/** The kick drum: its centre, radius and depth, in character heights from the drummer's feet. */
+export const KICK_DRUM = { position: [0, 0.12, 0.58] as CoordinateTuple, radius: 0.12, depth: 0.16 }
+/** The kick pedal: its plate length, and how the beater swings, in radians, from rest to the strike. */
+export const KICK_PEDAL = {
+  plateLength: 0.15,
+  plateWidth: 0.05,
+  beaterRest: -0.35,
+  beaterStrike: 0.45,
+  plateTravel: 0.22
+}
+/** The stool's seat radius and thickness, in character heights; its height fits the seated drummer. */
+export const DRUM_STOOL = { radius: 0.085, thickness: 0.035, legSpread: 0.1 }
+/** A drum shell's depth, in character heights. */
+export const DRUM_SHELL_DEPTH = 0.08
+export const DRUM_COLORS = {
+  shell: 0xb7a1c9,
+  head: 0xf1ece0,
+  cymbal: 0xd9c48a,
+  hardware: 0xbfc3cc,
+  stool: 0x8fc9bd,
+  rim: 0xe6e0ee,
+  lug: 0xdfe2ea,
+  stick: 0xe8d4a8
+}
+
+/**
+ * The sticks, in character heights: each lies along its hand from the palm, so the tip is this
+ * far past the wrist. The tip is aimed at its piece; the wrist hangs back toward the shoulder by
+ * the reach, and both rise by the lift between strokes.
+ */
+export const STICK_LENGTH = 0.21
+export const STICK_RADIUS = 0.0055
+export const STICK_GRIP_OFFSET = 0.07
+export const STICK_WRIST_REACH = 0.2
+export const STICK_REST_LIFT = 0.07
+/** A matched grip's palm faces down, turned this far inward, in radians, so the thumbs ride on top. */
+export const PALM_TILT = 0.6
+/** A stroke comes down onto the piece over this long, in seconds, then rises at the speed. */
+export const STRIKE_DOWN_SECONDS = 0.04
+export const STRIKE_RISE_SPEED = 9
+/** How quickly a hand travels to the next piece it plays, per second. */
+export const DRUM_HAND_SPEED = 18
+/** The kick foot presses the pedal by this much at the ankle, in radians, on every kick. */
+export const KICK_FOOT_ANGLE = 0.35
+/** Elbow hints, in character heights from the drummer's own position: out and back. */
+export const DRUM_LEFT_ELBOW_POLE: CoordinateTuple = [0.5, 0.4, -0.25]
+export const DRUM_RIGHT_ELBOW_POLE: CoordinateTuple = [-0.5, 0.4, -0.25]
+/** The drummer sits: thighs forward to level, shins straight down, in radians at the hip and knee. */
+export const SEATED_HIP_BEND = 1.45
+/** Both hands close round a stick. */
+export const STICK_GRIP_POSE: HandPoseDefinition = {
+  thumb: [0.6, 0.5, 0.4],
+  index: [1.1, 1.2, 0.9],
+  middle: [1.2, 1.3, 1.0],
+  ring: [1.2, 1.3, 1.0],
+  pinky: [1.2, 1.3, 1.0]
+}
+
+/**
+ * The pick, in character heights: a triangle with rounded corners, held flat between the thumb
+ * and the index fingertip, its point sticking out past the finger. It is strummed down from the
+ * lowest string to the highest, then back up, each stroke taking this fraction of the note.
+ */
+export const PICK_SIZE = {
+  width: 0.02,
+  length: 0.022,
+  thickness: 0.0012,
+  overhang: 0.009,
+  cornerRadius: 0.006
+}
+export const PICK_COLOR = 0xe8d4a8
+export const STRUM_FRACTION = 0.3
+/** How far the pick hovers over the strings between strokes, in the instrument's unit. */
+export const STRUM_HOVER_LIFT = 0.01
+
+/** The band's name, arched across the kick drum's front head in a red script. */
+export const KICK_LOGO = {
+  text: 'The Sloppies',
+  headColor: '#f1e6e0',
+  ringColor: '#d6454f',
+  letterColor: '#d6454f',
+  outlineColor: '#ffffff',
+  font: "italic 700 185px 'Snell Roundhand', 'Apple Chancery', 'Brush Script MT', cursive",
+  arcRadius: 270,
+  letterSpacing: 0.92,
+  textSpan: 1.9
+}
+
+/** The bones the drummer's torso turns and leans through, besides the neck's own nod. */
+export const TORSO_BONES = ['mixamorigSpine', 'mixamorigSpine2']
+/**
+ * How the torso follows the playing: it turns this many radians per character height of the
+ * piece's sideways offset, up to the limit, follows at the speed, settles back square over the
+ * seconds, and leans forward by the lean, in radians, on each stroke.
+ */
+export const TORSO_MOTION = {
+  gain: 1.2,
+  limit: 0.32,
+  followSpeed: 9,
+  settleSeconds: 1.1,
+  lean: 0.12
+}
