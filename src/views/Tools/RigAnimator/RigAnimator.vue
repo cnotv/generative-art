@@ -68,6 +68,7 @@ import MergeTargetDiagram from './MergeTargetDiagram.vue'
 import { beginBoneDragPlane, boneDragTargetFromEvent } from './boneDragPlane'
 import { applyPoleDrag } from './boneDragTarget'
 import { loadRigAutosave } from './autosave'
+import { createBoneGizmo, type BoneGizmo } from './boneGizmo'
 import RigTimeline from './RigTimeline.vue'
 import CameraPoseCapture from './CameraPoseCapture.vue'
 import type {
@@ -100,6 +101,7 @@ const reactiveConfig = createReactiveConfig<RigAnimatorConfig>({
   fps: DEFAULT_FPS,
   showBoneMarkers: false,
   boneMarkerSize: 1,
+  boneGizmoMode: 'rotate',
   cameraGroundFeet: true,
   cameraTurnHips: true,
   cameraBendSpine: true,
@@ -290,6 +292,7 @@ const placeGround = (model: THREE.Object3D): void => {
   if (keyLight) fitShadowToModel(keyLight, model, placement)
 }
 let orbitReference: OrbitControls | null = null
+let boneGizmo: BoneGizmo | null = null
 let hasRestoredAutosave = false
 let timelineControls: ReturnType<typeof createControls> | null = null
 /** Which drag is in flight: a plain target drag on a bone, or a pole-hint drag on its chain's mid joint. */
@@ -314,7 +317,7 @@ const setPointerFromEvent = (event: PointerEvent): void => {
  * @param event The pointer event on the canvas.
  */
 const onCanvasPointerDown = (event: PointerEvent): void => {
-  if (!canvas.value || !cameraReference) return
+  if (!canvas.value || !cameraReference || boneGizmo?.isHandleUnderPointer()) return
   setPointerFromEvent(event)
   raycaster.setFromCamera(pointer, cameraReference)
   const hitBone = rig.identifyBoneFromRay(raycaster)
@@ -563,6 +566,14 @@ watch(
   { immediate: true }
 )
 watch(
+  () => rig.selectedBone.value,
+  (bone) => boneGizmo?.attach(bone)
+)
+watch(
+  () => reactiveConfig.value.boneGizmoMode,
+  (mode) => boneGizmo?.setMode(mode)
+)
+watch(
   () => reactiveConfig.value.frame,
   (frame) => {
     // During playback the frame field only displays where tickPlayback already put the
@@ -627,6 +638,14 @@ const init = async (): Promise<void> => {
     }
   })
   orbitReference = orbit
+  boneGizmo = createBoneGizmo({
+    scene,
+    camera,
+    domElement: canvas.value,
+    orbit,
+    onChange: (bone) => rig.selectBone(bone.name)
+  })
+  boneGizmo.setMode(reactiveConfig.value.boneGizmoMode)
 
   registerSceneElements(
     camera,
@@ -637,6 +656,7 @@ const init = async (): Promise<void> => {
       orbit,
       setCamera: (newCamera) => {
         cameraReference = newCamera
+        boneGizmo?.setCamera(newCamera)
         updateCameraCentering()
         return setActiveCamera(newCamera)
       }
@@ -688,6 +708,7 @@ onUnmounted(() => {
   canvas.value?.removeEventListener('pointerdown', onCanvasPointerDown)
   window.removeEventListener('resize', updateCameraCentering)
   onWindowPointerUp()
+  boneGizmo?.dispose()
   timelineControls?.destroyControls()
   rig.clearPhysics()
   clearSceneElements()

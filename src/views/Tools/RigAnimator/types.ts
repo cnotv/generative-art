@@ -8,6 +8,9 @@ import type {
 } from '@mediapipe/tasks-vision'
 import type { HandSide, PoseKeyframe, QuaternionData } from '@webgamekit/rig'
 
+/** What the gizmo on the selected bone does: turn it, move it, or stay out of the way. */
+export type BoneGizmoMode = 'rotate' | 'translate' | 'off'
+
 export interface RigAnimatorConfig {
   model: string
   poses: string
@@ -18,6 +21,7 @@ export interface RigAnimatorConfig {
   fps: number
   showBoneMarkers: boolean
   boneMarkerSize: number
+  boneGizmoMode: BoneGizmoMode
   cameraGroundFeet: boolean
   cameraTurnHips: boolean
   cameraBendSpine: boolean
