@@ -1,10 +1,33 @@
 import type * as THREE from 'three'
 
-/** One rock, funk or jazz song the view offers, and the sound its bass line is played on. */
-export type BassSong = {
+/** One rock, funk or jazz song the view offers, and the sounds each band member plays. */
+export type BandSong = {
   id: string
   bassSound: string
+  /** One list of sounds per guitarist, at most two; a guitarist may switch sounds in a song. */
+  guitarSounds: string[][]
+  hasDrums: boolean
 }
+
+/** A member of the band: up to two guitarists, one bassist and one drummer. */
+export type BandMember = 'guitar1' | 'guitar2' | 'bass' | 'drums'
+
+/** The pieces of the drum kit the drummer strikes. */
+export type DrumPiece =
+  | 'kick'
+  | 'snare'
+  | 'hihat'
+  | 'highTom'
+  | 'lowTom'
+  | 'floorTom'
+  | 'crash'
+  | 'ride'
+
+/** A drum piece struck since the last frame. */
+export type DrumHit = { piece: DrumPiece }
+
+/** Which drum pieces started since the last frame, and the latest start counted, in cycles. */
+export type DrumHits = { hits: DrumHit[]; countedUntil: number }
 
 /** Where a note is stopped on the neck: string index from the lowest (0) and the fret. */
 export type FretPosition = {
@@ -26,31 +49,33 @@ export type Fingering = {
   presses: FretPress[]
 }
 
-/** A bass note sounding now, read off a Strudel hap. */
-export type SoundingBassNote = {
+/** A note sounding now on a stringed instrument, read off a Strudel hap. */
+export type SoundingNote = {
   midiNote: number
   /** How far through the note playback is, 0 at its onset and 1 at its end. */
   progress: number
 }
 
-/** The procedurally built instrument, and the points on it the hands reach for. */
-export type BassModel = {
+/** The procedurally built bass or guitar, and the points on it the hands reach for. */
+export type StringedInstrument = {
   group: THREE.Group
   strings: THREE.Mesh[]
+  /** Where the strap is fastened, the horn button and the end pin, in the instrument's own space. */
+  strapButtons: [THREE.Vector3, THREE.Vector3]
   /**
-   * Writes where a fingertip stops a string at a fret, in the bass's own space.
+   * Writes where a fingertip stops a string at a fret, in the instrument's own space.
    * @param position - The string and fret
    * @param target - Written with the point
    */
   fretPoint: (position: FretPosition, target: THREE.Vector3) => THREE.Vector3
   /**
-   * Writes where a string is plucked, over the pickup, in the bass's own space.
+   * Writes where a string is plucked, over the pickup, in the instrument's own space.
    * @param stringIndex - The string, from the lowest (0)
    * @param target - Written with the point
    */
   pluckPoint: (stringIndex: number, target: THREE.Vector3) => THREE.Vector3
   /**
-   * Writes where the fretting thumb rests on the back of the neck, in the bass's own space.
+   * Writes where the fretting thumb rests on the back of the neck, in the instrument's own space.
    * @param fret - The fret the thumb sits behind
    * @param target - Written with the point
    */
@@ -60,3 +85,67 @@ export type BassModel = {
 
 /** How hard the mix hit, and the latest sound start counted toward it, in cycles. */
 export type AudioAccent = { accent: number; countedUntil: number }
+
+/** Sizes of a stringed instrument built one unit long, body centre to headstock tip, strings facing +Z. */
+export type StringedInstrumentDimensions = {
+  stringCount: number
+  bodyThickness: number
+  bodyBevel: number
+  neckStart: number
+  nutX: number
+  bridgeX: number
+  neckWidth: number
+  neckThickness: number
+  fretboardThickness: number
+  stringSpacing: number
+  stringRadius: number
+  stringHeight: number
+  fretCount: number
+  fretWidth: number
+  neckPickupX: number
+  bridgePickupX: number
+  pickupLength: number
+  pluckX: number
+  inlayRadius: number
+  tunerRadius: number
+  tunerKeyLength: number
+}
+
+/** Everything that tells a bass from a guitar: its shape, its sizes, its finish and its tuning. */
+export type StringedInstrumentSpec = {
+  name: string
+  dimensions: StringedInstrumentDimensions
+  /** (x, y) points round the body, smoothed through, in the instrument's unit. */
+  bodyOutline: [number, number][]
+  /** (x, y) points round the headstock, from the nut. */
+  headstockOutline: [number, number][]
+  tunerX: number[]
+  tunerY: number
+  inlayFrets: number[]
+  controlPlate: { x: number; y: number; length: number; width: number; turn: number }
+  knobCount: number
+  colors: { body: number; neck: number; fretboard: number; pickup: number }
+  strapButtons: { horn: [number, number, number]; endPin: [number, number, number] }
+  /** Each string's open MIDI note, lowest first. */
+  openStringNotes: number[]
+  /** The instrument's overall length, as a fraction of the character's height. */
+  lengthToHeight: number
+}
+
+/** The parts of a Strudel hap the view reads; everything else on it is left alone. */
+export type StrudelHapShape = {
+  value?: { note?: unknown; n?: unknown; s?: unknown }
+  whole?: { begin?: unknown; end?: unknown }
+}
+
+/** The procedurally built drum kit, and where on it each stick lands. */
+export type DrumKitModel = {
+  group: THREE.Group
+  /**
+   * Writes where a stick strikes a piece, in world space.
+   * @param piece - The piece struck
+   * @param target - Written with the point
+   */
+  hitPoint: (piece: Exclude<DrumPiece, 'kick'>, target: THREE.Vector3) => THREE.Vector3
+  dispose: () => void
+}

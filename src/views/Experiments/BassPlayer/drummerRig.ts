@@ -1,0 +1,264 @@
+import * as THREE from 'three'
+import {
+  applyHandPose,
+  ikFindTwoBoneChain,
+  ikSolveOneBoneAim,
+  ikSolveTwoBoneChain
+} from '@webgamekit/rig'
+import type { HandSide, TwoBoneIkChain } from '@webgamekit/rig'
+import {
+  DRUM_COLORS,
+  DRUM_HAND_SPEED,
+  DRUM_KIT,
+  DRUM_LEFT_ELBOW_POLE,
+  DRUM_RIGHT_ELBOW_POLE,
+  HIPS_BONE,
+  KICK_FOOT_ANGLE,
+  KNEE_BEND_SIGN,
+  LEG_SIDES,
+  SEATED_HIP_BEND,
+  STICK_GRIP_OFFSET,
+  STICK_GRIP_POSE,
+  STICK_LENGTH,
+  STICK_RADIUS,
+  STICK_REST_LIFT,
+  STICK_WRIST_REACH,
+  STRIKE_DOWN_SECONDS,
+  STRIKE_RISE_SPEED
+} from './config'
+import { buildDrumKit } from './drumKit'
+import { createUpperBodyNod } from './upperBodyNod'
+import type { DrumHit, DrumKitModel, DrumPiece } from './types'
+
+const X_AXIS = new THREE.Vector3(1, 0, 0)
+const UP = new THREE.Vector3(0, 1, 0)
+const STICK_SEGMENTS = 8
+/** The stick narrows to this much of its width at the tip. */
+const STICK_TIP_TAPER = 0.7
+/** How far below the hip joint the seat sits, in character heights: the flesh of the seat. */
+const SEAT_BELOW_HIPS = 0.035
+const HAND_SIDES: HandSide[] = ['Left', 'Right']
+
+type StruckPiece = Exclude<DrumPiece, 'kick'>
+
+const findBone = (model: THREE.Object3D, name: string): THREE.Bone => {
+  const bone = model.getObjectByName(name)
+  if (!(bone instanceof THREE.Bone)) throw new Error(`The character has no ${name} bone`)
+  return bone
+}
+
+/**
+ * How far through a stroke a stick or the kick foot is: it comes down onto the piece quickly,
+ * then rises back slowly, from 0 at rest to 1 on the strike.
+ * @param secondsSinceStrike - Time since the strike started
+ * @returns How far down, from 0 to 1
+ */
+export const strokeDepth = (secondsSinceStrike: number): number =>
+  secondsSinceStrike < STRIKE_DOWN_SECONDS
+    ? secondsSinceStrike / STRIKE_DOWN_SECONDS
+    : Math.exp(-(secondsSinceStrike - STRIKE_DOWN_SECONDS) * STRIKE_RISE_SPEED)
+
+/**
+ * Seats the character: each thigh tips forward to level and its shin turns back to hang straight
+ * down, so the feet stay flat, and the hips drop by what the thigh no longer reaches down.
+ * @param model - The character
+ * @returns The right foot's seated rest, for the kick to press from
+ */
+const sit = (model: THREE.Object3D): { foot: THREE.Bone; footRest: THREE.Quaternion } => {
+  const hips = findBone(model, HIPS_BONE)
+  const turn = new THREE.Quaternion()
+  const angle = KNEE_BEND_SIGN * SEATED_HIP_BEND
+  const thighLengths = LEG_SIDES.map((side) => {
+    const thigh = findBone(model, `mixamorig${side}UpLeg`)
+    const shin = findBone(model, `mixamorig${side}Leg`)
+    thigh.quaternion.multiply(turn.setFromAxisAngle(X_AXIS, angle))
+    shin.quaternion.multiply(turn.setFromAxisAngle(X_AXIS, -angle))
+    return shin.position.length()
+  })
+  hips.position.y -= Math.max(...thighLengths) * (1 - Math.cos(SEATED_HIP_BEND))
+  const foot = findBone(model, 'mixamorigRightFoot')
+  return { foot, footRest: foot.quaternion.clone() }
+}
+
+/** One arm with its stick: the chain, the tip it aims and where it is headed. */
+type StickArm = {
+  side: HandSide
+  chain: TwoBoneIkChain
+  tip: THREE.Bone
+  pole: THREE.Vector3
+  piece: StruckPiece
+  point: THREE.Vector3
+  secondsSinceStrike: number
+}
+
+/**
+ * Lays a stick along the hand, from just behind the palm past the fingers, and marks its tip
+ * with a bone the arm solver can aim.
+ * @param model - The character, seated
+ * @param side - Which hand
+ * @param characterHeight - The character's height in world units
+ * @param material - The stick's finish
+ * @returns The bone at the stick's tip, attached to the hand
+ */
+const holdStick = (
+  model: THREE.Object3D,
+  side: HandSide,
+  characterHeight: number,
+  material: THREE.Material
+): THREE.Bone => {
+  model.updateMatrixWorld(true)
+  const hand = findBone(model, `mixamorig${side}Hand`)
+  const knuckle = findBone(model, `mixamorig${side}HandMiddle1`)
+  const grip = hand.getWorldPosition(new THREE.Vector3())
+  const along = knuckle.getWorldPosition(new THREE.Vector3()).sub(grip).normalize()
+  const length = STICK_LENGTH * characterHeight
+  const start = grip.clone().addScaledVector(along, -STICK_GRIP_OFFSET * characterHeight)
+  const geometry = new THREE.CylinderGeometry(
+    STICK_RADIUS * characterHeight * STICK_TIP_TAPER,
+    STICK_RADIUS * characterHeight,
+    length,
+    STICK_SEGMENTS
+  )
+  const stick = new THREE.Mesh(geometry, material)
+  stick.castShadow = true
+  stick.position.copy(start).addScaledVector(along, length / 2)
+  stick.quaternion.setFromUnitVectors(UP, along)
+  model.parent?.add(stick)
+  hand.attach(stick)
+  const tip = new THREE.Bone()
+  tip.position.copy(start).addScaledVector(along, length)
+  model.parent?.add(tip)
+  hand.attach(tip)
+  return tip
+}
+
+/** The drummer's rig and kit, posed every frame to strike whatever drums are sounding. */
+export type DrummerRig = {
+  kit: DrumKitModel
+  /**
+   * Poses the drummer for one frame.
+   * @param hits - The pieces struck since the last frame
+   * @param accent - How hard the mix hit since the last frame, from 0 to 1
+   * @param delta - Seconds since the last frame
+   */
+  update: (hits: readonly DrumHit[], accent: number, delta: number) => void
+}
+
+/**
+ * Which hand strikes a piece: its own, unless that hand already strikes something this frame.
+ * @param piece - The piece struck
+ * @param busy - The hands already striking this frame
+ * @returns The hand
+ */
+const handFor = (piece: StruckPiece, busy: Set<HandSide>): HandSide => {
+  const own = DRUM_KIT[piece].hand
+  if (!busy.has(own)) return own
+  return own === 'Left' ? 'Right' : 'Left'
+}
+
+/**
+ * Seats a Mixamo character behind a drum kit with a stick in each hand and drives it from the
+ * drum sounds: each stroke comes down onto its piece and rises again, the right foot presses the
+ * kick, and the head and upper spine nod to the whole mix.
+ * @param model - The character, in the scene at its final scale and place
+ * @returns The rig, with the kit it built, to update every frame
+ */
+export const createDrummerRig = (model: THREE.Object3D): DrummerRig => {
+  const characterHeight = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y
+  const bones = model
+    .getObjectsByProperty('isBone', true)
+    .filter((bone): bone is THREE.Bone => bone instanceof THREE.Bone)
+  const restQuaternions = new Map(bones.map((bone) => [bone.name, bone.quaternion.clone()]))
+  HAND_SIDES.forEach((side) => applyHandPose(bones, side, STICK_GRIP_POSE, restQuaternions))
+  const kickFoot = sit(model)
+  model.updateMatrixWorld(true)
+  const hipsHeight = findBone(model, HIPS_BONE).getWorldPosition(new THREE.Vector3()).y
+  const kit = buildDrumKit((hipsHeight - model.position.y) / characterHeight - SEAT_BELOW_HIPS)
+  kit.group.position.copy(model.position)
+  kit.group.scale.setScalar(characterHeight)
+  model.parent?.add(kit.group)
+  kit.group.updateMatrixWorld(true)
+
+  const stickMaterial = new THREE.MeshStandardMaterial({ color: DRUM_COLORS.stick, roughness: 0.6 })
+  const poles: Record<HandSide, THREE.Vector3> = {
+    Left: new THREE.Vector3(...DRUM_LEFT_ELBOW_POLE).multiplyScalar(characterHeight),
+    Right: new THREE.Vector3(...DRUM_RIGHT_ELBOW_POLE).multiplyScalar(characterHeight)
+  }
+  const arms = HAND_SIDES.map((side): StickArm => {
+    const chain = ikFindTwoBoneChain(findBone(model, `mixamorig${side}Hand`))
+    if (!chain) throw new Error(`${side} hand has no arm to solve`)
+    const piece: StruckPiece = side === 'Left' ? 'hihat' : 'snare'
+    return {
+      side,
+      chain,
+      tip: holdStick(model, side, characterHeight, stickMaterial),
+      pole: poles[side],
+      piece,
+      point: kit.hitPoint(piece, new THREE.Vector3()),
+      secondsSinceStrike: Number.POSITIVE_INFINITY
+    }
+  })
+  const upperBodyNod = createUpperBodyNod(model)
+  const footTurn = new THREE.Quaternion()
+  let secondsSinceKick = Number.POSITIVE_INFINITY
+
+  // Pre-allocated: written every frame, and the loop allocates nothing.
+  const goal = new THREE.Vector3()
+  const tipTarget = new THREE.Vector3()
+  const wristTarget = new THREE.Vector3()
+  const shoulder = new THREE.Vector3()
+  const poleWorld = new THREE.Vector3()
+  const busy = new Set<HandSide>()
+
+  const strike = (hits: readonly DrumHit[]): void => {
+    busy.clear()
+    hits.forEach(({ piece }) => {
+      if (piece === 'kick') {
+        secondsSinceKick = 0
+        return
+      }
+      const side = handFor(piece, busy)
+      busy.add(side)
+      const arm = arms.find((candidate) => candidate.side === side)
+      if (!arm) return
+      arm.piece = piece
+      arm.secondsSinceStrike = 0
+    })
+  }
+
+  /**
+   * Swings one stick: its tip goes to the piece, lifted between strokes, and the wrist hangs back
+   * toward the shoulder so the forearm and stick make one line down onto the drum.
+   * @param arm - The arm to pose
+   * @param delta - Seconds since the last frame
+   */
+  const swing = (arm: StickArm, delta: number): void => {
+    arm.secondsSinceStrike += delta
+    arm.point.lerp(kit.hitPoint(arm.piece, goal), 1 - Math.exp(-DRUM_HAND_SPEED * delta))
+    const lift = STICK_REST_LIFT * characterHeight * (1 - strokeDepth(arm.secondsSinceStrike))
+    tipTarget.copy(arm.point).addScaledVector(UP, lift)
+    arm.chain.root.getWorldPosition(shoulder)
+    wristTarget
+      .subVectors(shoulder, tipTarget)
+      .normalize()
+      .multiplyScalar(STICK_WRIST_REACH * characterHeight)
+      .add(tipTarget)
+    ikSolveTwoBoneChain(arm.chain, wristTarget, poleWorld.copy(model.position).add(arm.pole))
+    arm.chain.root.updateMatrixWorld(true)
+    ikSolveOneBoneAim(arm.chain.end, arm.tip, tipTarget)
+    arm.chain.end.updateMatrixWorld(true)
+  }
+
+  const update = (hits: readonly DrumHit[], accent: number, delta: number): void => {
+    strike(hits)
+    upperBodyNod.step(accent, delta)
+    secondsSinceKick += delta
+    kickFoot.foot.quaternion
+      .copy(kickFoot.footRest)
+      .multiply(footTurn.setFromAxisAngle(X_AXIS, KICK_FOOT_ANGLE * strokeDepth(secondsSinceKick)))
+    model.updateMatrixWorld(true)
+    arms.forEach((arm) => swing(arm, delta))
+  }
+
+  return { kit, update }
+}

@@ -4,7 +4,8 @@ import type {
   Fingering,
   FretPosition,
   FrettingFinger,
-  SoundingBassNote
+  SoundingNote,
+  StrudelHapShape
 } from './types'
 
 const SEMITONES_PER_OCTAVE = 12
@@ -93,29 +94,31 @@ export const fingeringForNotes = (
 export const fretDistanceFromNut = (fret: number, scaleLength: number): number =>
   scaleLength * (1 - 2 ** (-fret / SEMITONES_PER_OCTAVE))
 
-type StrudelHapShape = {
-  value?: { note?: unknown; n?: unknown; s?: unknown }
-  whole?: { begin?: unknown; end?: unknown }
-}
-
 const isHapShape = (hap: unknown): hap is StrudelHapShape => typeof hap === 'object' && hap !== null
 
 /**
- * The bass notes sounding at a moment, read off Strudel's untyped haps. A song names the
- * sound its bass line plays on, since that alone tells the bass from a guitar doubling it.
+ * A hap's sound name without its sample index, `sd:2` read as `sd`.
+ * @param hap - A Strudel hap
+ * @returns The sound's name, empty when it has none
+ */
+export const soundOfHap = (hap: StrudelHapShape): string => String(hap.value?.s ?? '').split(':')[0]
+
+/**
+ * The notes one band member plays at a moment, read off Strudel's untyped haps. A song names the
+ * sounds each part plays on, since that alone tells the bass from a guitar doubling it.
  * @param haps - The haps the Strudel drawer reports as active
  * @param cycle - The playback position, in cycles
- * @param bassSound - The sound the song's bass is played on
- * @returns Every bass note sounding, lowest first
+ * @param sounds - The sounds the member's part is played on
+ * @returns Every note of that part sounding, lowest first
  */
-export const readSoundingBassNotes = (
+export const readSoundingNotes = (
   haps: readonly unknown[],
   cycle: number,
-  bassSound: string
-): SoundingBassNote[] =>
+  sounds: readonly string[]
+): SoundingNote[] =>
   haps
     .filter(isHapShape)
-    .filter((hap) => hap.value?.s === bassSound)
+    .filter((hap) => sounds.includes(soundOfHap(hap)))
     .flatMap((hap) => {
       const midiNote = noteToMidi(hap.value?.note ?? hap.value?.n)
       const begin = Number(hap.whole?.begin)
@@ -125,17 +128,46 @@ export const readSoundingBassNotes = (
     })
     .toSorted((first, second) => first.midiNote - second.midiNote)
 
-const accentOfHap = (hap: StrudelHapShape): number => {
-  const sound = String(hap.value?.s ?? '').split(':')[0]
-  return KICK_SOUND_PATTERN.test(sound) ? KICK_ACCENT : OTHER_ACCENT
-}
+const accentOfHap = (hap: StrudelHapShape): number =>
+  KICK_SOUND_PATTERN.test(soundOfHap(hap)) ? KICK_ACCENT : OTHER_ACCENT
+
+/**
+ * The haps that started since the last one counted. Strudel reports haps on its own frame, which
+ * can land after ours, so a sound is matched by its start against the last start counted, not
+ * against our last frame, and one that started too long ago is ignored rather than counted late.
+ * @param haps - The haps the Strudel drawer reports as active
+ * @param countedUntil - The latest start already counted, in cycles
+ * @param cycle - The playback position now, in cycles
+ * @returns The haps that are new since then
+ */
+export const readStartedHaps = (
+  haps: readonly unknown[],
+  countedUntil: number,
+  cycle: number
+): StrudelHapShape[] =>
+  haps.filter(isHapShape).filter((hap) => {
+    const begin = Number(hap.whole?.begin)
+    return (
+      begin > countedUntil &&
+      begin <= cycle &&
+      begin > cycle - ACCENT_LATE_WINDOW_CYCLES &&
+      Number(hap.whole?.end) > begin
+    )
+  })
+
+/**
+ * The latest start among some haps, or the one already counted when none is later.
+ * @param haps - Haps that started since the last count
+ * @param countedUntil - The latest start already counted, in cycles
+ * @returns The latest start now counted
+ */
+export const latestStart = (haps: readonly StrudelHapShape[], countedUntil: number): number =>
+  haps.reduce((latest, hap) => Math.max(latest, Number(hap.whole?.begin)), countedUntil)
 
 /**
  * How hard the whole mix hits: the strongest sound that started since the last one counted, the
  * kick weighted above the rest. A hap's own gain is left out: songs scale whole stacks down to
- * mix them, so it says little about how hard a hit lands. Strudel reports haps on its own frame, which can land after
- * ours, so a sound is matched by its start against the last start counted, not against our last
- * frame, and one that started too long ago is ignored rather than counted late.
+ * mix them, so it says little about how hard a hit lands.
  * @param haps - The haps the Strudel drawer reports as active, from every instrument
  * @param countedUntil - The latest start already counted, in cycles
  * @param cycle - The playback position now, in cycles
@@ -146,22 +178,10 @@ export const readAudioAccent = (
   haps: readonly unknown[],
   countedUntil: number,
   cycle: number
-): AudioAccent =>
-  haps
-    .filter(isHapShape)
-    .filter((hap) => {
-      const begin = Number(hap.whole?.begin)
-      return (
-        begin > countedUntil &&
-        begin <= cycle &&
-        begin > cycle - ACCENT_LATE_WINDOW_CYCLES &&
-        Number(hap.whole?.end) > begin
-      )
-    })
-    .reduce(
-      (strongest, hap) => ({
-        accent: Math.max(strongest.accent, accentOfHap(hap)),
-        countedUntil: Math.max(strongest.countedUntil, Number(hap.whole?.begin))
-      }),
-      { accent: 0, countedUntil }
-    )
+): AudioAccent => {
+  const started = readStartedHaps(haps, countedUntil, cycle)
+  return {
+    accent: started.reduce((strongest, hap) => Math.max(strongest, accentOfHap(hap)), 0),
+    countedUntil: latestStart(started, countedUntil)
+  }
+}

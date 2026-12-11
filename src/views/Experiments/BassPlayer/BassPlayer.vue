@@ -8,20 +8,35 @@ import { createTimelineManager } from '@webgamekit/animation'
 import { loadDefaultStrudelPlayback } from '@webgamekit/strudel-editor'
 import { STRUDEL_SONGS } from '@webgamekit/strudel-editor/helpers'
 import type { StrudelPlayback } from '@webgamekit/strudel-editor'
-import { createReactiveConfig, registerViewConfig, unregisterViewConfig } from '@/stores/viewConfig'
+import {
+  createReactiveConfig,
+  registerViewConfig,
+  unregisterViewConfig,
+  updateViewSchema
+} from '@/stores/viewConfig'
 import { useSceneViewStore } from '@/stores/sceneView'
 import LoadingOverlay from '@/components/LoadingOverlay.vue'
-import { buildBassModel } from './bassModel'
-import { createBassPlayerRig } from './bassPlayerRig'
-import { readAudioAccent, readSoundingBassNotes } from './fretboard'
+import { readDrumHits } from './drumHits'
+import { createDrummerRig } from './drummerRig'
+import { readAudioAccent, readSoundingNotes } from './fretboard'
 import { buildStageLamps } from './stageLamps'
+import { buildStringedInstrument } from './stringedInstrument'
+import { createStringPlayerRig } from './stringPlayerRig'
+import type { BandMember, BandSong } from './types'
 import {
   AUTOPLAY_BY_DEFAULT,
   AUTOPLAY_QUERY,
-  BASS_SONGS,
+  BAND_MEMBERS,
+  BAND_MEMBER_LABELS,
+  BAND_POSITIONS,
+  BAND_QUERY,
+  BAND_SONGS,
+  BASS_SPEC,
   CHARACTER_MODEL_PATH,
   CHARACTER_SCALE,
   DEFAULT_SONG_ID,
+  GUITAR_BODY_COLORS,
+  GUITAR_SPEC,
   SETUP_CONFIG,
   SONG_QUERY,
   STAGE_FADE,
@@ -43,10 +58,35 @@ const handleProgress = (progress: LoadProgress): void => {
   loadingDetail.value = progress.detail
 }
 
-const playableSongs = BASS_SONGS.flatMap((bassSong) => {
-  const song = STRUDEL_SONGS.find((candidate) => candidate.id === bassSong.id)
-  return song ? [{ ...bassSong, label: song.label, code: song.code }] : []
+const playableSongs = BAND_SONGS.flatMap((bandSong) => {
+  const song = STRUDEL_SONGS.find((candidate) => candidate.id === bandSong.id)
+  return song ? [{ ...bandSong, label: song.label, code: song.code }] : []
 })
+
+const GUITAR_PART: Partial<Record<BandMember, number>> = { guitar1: 0, guitar2: 1 }
+
+/**
+ * The sounds a member plays in a song; none when the song has no part for them.
+ * @param song - The song
+ * @param member - The band member
+ * @returns The sounds of that member's part
+ */
+const soundsOf = (song: BandSong, member: BandMember): readonly string[] => {
+  if (member === 'bass') return [song.bassSound]
+  if (member === 'drums') return []
+  return song.guitarSounds[GUITAR_PART[member] ?? 0] ?? []
+}
+
+/**
+ * The members a song has a part for: a guitarist per guitar part, the bassist, the drummer
+ * when it has drums.
+ * @param song - The song
+ * @returns The members it can put on stage, in the controls' order
+ */
+const membersOf = (song: BandSong): BandMember[] =>
+  BAND_MEMBERS.filter((member) =>
+    member === 'drums' ? song.hasDrums : soundsOf(song, member).length > 0
+  )
 
 const queriedSong = route.query[SONG_QUERY]
 const initialSongId = playableSongs.some(({ id }) => id === queriedSong)
@@ -57,7 +97,15 @@ const shouldAutoplay =
     ? AUTOPLAY_BY_DEFAULT
     : route.query[AUTOPLAY_QUERY] === 'true'
 
-const reactiveConfig = createReactiveConfig({ song: initialSongId })
+const queriedBand = route.query[BAND_QUERY]
+const initialBand = typeof queriedBand === 'string' ? queriedBand.split(',') : [...BAND_MEMBERS]
+const reactiveConfig = createReactiveConfig({
+  song: initialSongId,
+  guitar1: initialBand.includes('guitar1'),
+  bass: initialBand.includes('bass'),
+  guitar2: initialBand.includes('guitar2'),
+  drums: initialBand.includes('drums')
+})
 
 /** Written by Strudel's drawer every frame and read by the animation loop, so kept out of Vue. */
 let activeHaps: unknown[] = []
@@ -69,6 +117,37 @@ let playbackLoading: Promise<StrudelPlayback> | null = null
 
 const currentSong = () =>
   playableSongs.find((song) => song.id === reactiveConfig.value.song) ?? playableSongs[0]
+
+/**
+ * Whether a member is on stage: picked in the controls, and given a part by the song.
+ * @param member - The band member
+ * @returns True when they play
+ */
+const isOnStage = (member: BandMember): boolean => {
+  const song = currentSong()
+  return Boolean(song && reactiveConfig.value[member] && membersOf(song).includes(member))
+}
+
+/**
+ * The controls: the song, a checkbox for every member the song has a part for, play and stop.
+ * @param song - The song chosen
+ * @returns The schema the config panel draws
+ */
+const buildSchema = (song: BandSong | undefined) => ({
+  song: {
+    label: 'Song',
+    component: 'ButtonSelector',
+    options: playableSongs.map(({ id, label }) => ({ value: id, label }))
+  },
+  ...Object.fromEntries(
+    (song ? membersOf(song) : []).map((member) => [
+      member,
+      { label: BAND_MEMBER_LABELS[member], boolean: true }
+    ])
+  ),
+  play: { label: 'Play', callback: 'play' },
+  stop: { label: 'Stop', callback: 'stop' }
+})
 
 /**
  * Loads Strudel once. The promise is what is kept, not its result, so a second Play pressed while
@@ -132,9 +211,24 @@ function playOnTap(): void {
   if (!isPlaying || isLoadingSong) void play()
 }
 
-/** A new song takes over at once when one is already playing, and the link keeps the choice. */
+let shownSongId = initialSongId
+
+/**
+ * A new song takes over at once when one is already playing and offers its own band; the link
+ * keeps the song and who is on stage.
+ */
 const handleConfigChange = (): void => {
-  void router.replace({ query: { ...route.query, [SONG_QUERY]: reactiveConfig.value.song } })
+  const songId = String(reactiveConfig.value.song)
+  void router.replace({
+    query: {
+      ...route.query,
+      [SONG_QUERY]: songId,
+      [BAND_QUERY]: BAND_MEMBERS.filter((member) => reactiveConfig.value[member]).join(',')
+    }
+  })
+  if (songId === shownSongId) return
+  shownSongId = songId
+  updateViewSchema(route.name as string, buildSchema(currentSong()))
   if (isPlaying) void play()
 }
 
@@ -146,15 +240,7 @@ onMounted(async () => {
   registerViewConfig(
     route.name as string,
     reactiveConfig,
-    {
-      song: {
-        label: 'Song',
-        component: 'ButtonSelector',
-        options: playableSongs.map(({ id, label }) => ({ value: id, label }))
-      },
-      play: { label: 'Play', callback: 'play' },
-      stop: { label: 'Stop', callback: 'stop' }
-    },
+    buildSchema(currentSong()),
     handleConfigChange,
     { play: () => void play(), stop: () => void stop() }
   )
@@ -170,37 +256,73 @@ onMounted(async () => {
     defineSetup: async ({ scene, world, getDelta, animate }) => {
       scene.fog = new THREE.Fog(STAGE_FADE.color, STAGE_FADE.near, STAGE_FADE.far)
       scene.add(stageLamps.group)
-      const character = await getModel(scene, world, CHARACTER_MODEL_PATH, {
-        name: 'bass-player',
-        position: [0, 0, 0],
-        scale: [CHARACTER_SCALE, CHARACTER_SCALE, CHARACTER_SCALE],
-        type: 'fixed',
-        hasGravity: false,
-        castShadow: true,
-        material: 'MeshLambertMaterial',
-        onProgress: handleProgress
+      const loadCharacter = (member: BandMember) =>
+        getModel(scene, world, CHARACTER_MODEL_PATH, {
+          name: `${member}-player`,
+          position: BAND_POSITIONS[member],
+          scale: [CHARACTER_SCALE, CHARACTER_SCALE, CHARACTER_SCALE],
+          type: 'fixed',
+          hasGravity: false,
+          castShadow: true,
+          material: 'MeshLambertMaterial',
+          onProgress: handleProgress
+        })
+      // One at a time: the model is cached after the first load, and each clone is cheap.
+      const characters = await BAND_MEMBERS.reduce<
+        Promise<{ member: BandMember; character: Awaited<ReturnType<typeof loadCharacter>> }[]>
+      >(
+        async (loaded, member) => [
+          ...(await loaded),
+          { member, character: await loadCharacter(member) }
+        ],
+        Promise.resolve([])
+      )
+      const players = characters.map(({ member, character }) => {
+        if (member === 'drums') {
+          const drummer = createDrummerRig(character)
+          return { member, character, extras: [drummer.kit.group], drummer, strings: null }
+        }
+        const spec = member === 'bass' ? BASS_SPEC : GUITAR_SPEC
+        const instrument = buildStringedInstrument(
+          spec,
+          member === 'bass' ? spec.colors.body : GUITAR_BODY_COLORS[member]
+        )
+        const strings = createStringPlayerRig(character, instrument, spec)
+        return { member, character, extras: [], drummer: null, strings }
       })
-      const bass = buildBassModel()
-      const rig = createBassPlayerRig(character, bass)
       const timelineManager = createTimelineManager()
       let accentCountedUntil = 0
+      let drumsCountedUntil = 0
       timelineManager.addAction({
-        name: 'Play bass',
+        name: 'Play the band',
         category: 'animation',
         action: () => {
           const song = currentSong()
           const cycle = isPlaying && playback ? playback.readPosition().cycle : 0
-          const notes =
-            song && isPlaying ? readSoundingBassNotes(activeHaps, cycle, song.bassSound) : []
+          const haps = isPlaying ? activeHaps : []
           const { accent, countedUntil } = readAudioAccent(
-            isPlaying ? activeHaps : [],
+            haps,
             Math.min(accentCountedUntil, cycle),
             cycle
           )
           accentCountedUntil = countedUntil
+          const drums = readDrumHits(haps, Math.min(drumsCountedUntil, cycle), cycle)
+          drumsCountedUntil = drums.countedUntil
           const delta = getDelta()
           stageLamps.update(delta)
-          rig.update(notes, accent, delta, isLoadingSong)
+          players.forEach(({ member, character, extras, drummer, strings }) => {
+            const onStage = isOnStage(member)
+            character.visible = onStage
+            extras.forEach((extra) => (extra.visible = onStage))
+            if (!onStage || !song) return
+            drummer?.update(drums.hits, accent, delta)
+            strings?.update(
+              readSoundingNotes(haps, cycle, soundsOf(song, member)),
+              accent,
+              delta,
+              isLoadingSong
+            )
+          })
         }
       })
       animate({ timeline: timelineManager })

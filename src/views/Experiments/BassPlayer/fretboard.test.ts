@@ -4,7 +4,7 @@ import {
   fingeringForNotes,
   noteToMidi,
   readAudioAccent,
-  readSoundingBassNotes
+  readSoundingNotes
 } from './fretboard'
 
 const STANDARD_TUNING = [28, 33, 38, 43]
@@ -85,13 +85,23 @@ describe('fretDistanceFromNut', () => {
   })
 })
 
-describe('readSoundingBassNotes', () => {
+describe('readSoundingNotes', () => {
   const bassHap = { value: { note: 'd2', s: 'fuzzbass' }, whole: { begin: 1, end: 1.5 } }
   const guitarHap = { value: { note: 'd2', s: 'stoner_chord' }, whole: { begin: 1, end: 1.5 } }
+  const muteHap = { value: { note: 'a2', s: 'stoner_mute:1' }, whole: { begin: 1, end: 1.5 } }
 
-  it('keeps only the song bass sound, with its progress through the note', () => {
-    expect(readSoundingBassNotes([bassHap, guitarHap, null], 1.25, 'fuzzbass')).toEqual([
+  it('keeps only the part sounds, with its progress through the note', () => {
+    expect(readSoundingNotes([bassHap, guitarHap, null], 1.25, ['fuzzbass'])).toEqual([
       { midiNote: 38, progress: 0.5 }
+    ])
+  })
+
+  it('reads every sound of a part, sample index or not, lowest first', () => {
+    expect(
+      readSoundingNotes([muteHap, guitarHap, bassHap], 1.25, ['stoner_chord', 'stoner_mute'])
+    ).toEqual([
+      { midiNote: 38, progress: 0.5 },
+      { midiNote: 45, progress: 0.5 }
     ])
   })
 })
