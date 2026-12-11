@@ -405,13 +405,13 @@ export const GUITAR_SPEC: StringedInstrumentSpec = {
       ring: [1.0, 1.0, 0.8],
       pinky: [1.0, 1.0, 0.8]
     },
-    fretWristOffset: [-0.036, -0.12, -0.024],
-    pluckWristOffset: [0.05, 0.1, 0.06],
-    fretKnuckleOffset: [0, -0.054, 0.025],
+    fretWristOffset: [-0.029, -0.096, -0.019],
+    pluckWristOffset: [0.04, 0.08, 0.048],
+    fretKnuckleOffset: [0, -0.043, 0.02],
     usesPick: true
   },
   openStringNotes: [40, 45, 50, 55, 59, 64],
-  lengthToHeight: 0.4
+  lengthToHeight: 0.5
 }
 
 /** The middle pickup a guitar has between its neck and bridge ones, in the instrument's unit. */
@@ -767,13 +767,18 @@ export const STICK_GRIP_POSE: HandPoseDefinition = {
 }
 
 /**
- * The pick, in character heights: an isosceles triangle pinched at its base against the index
- * fingertip, its point sticking out past the finger. Strummed down from the lowest string to the
- * highest, then back up, each stroke taking this fraction of the note and at most this long.
+ * The pick, in character heights: a triangle with rounded corners, held flat between the thumb
+ * and the index fingertip, its point sticking out past the finger. It is strummed down from the
+ * lowest string to the highest, then back up, each stroke taking this fraction of the note.
  */
-export const PICK_SIZE = { width: 0.026, length: 0.03, thickness: 0.003, overhang: 0.012 }
+export const PICK_SIZE = {
+  width: 0.02,
+  length: 0.022,
+  thickness: 0.0012,
+  overhang: 0.009,
+  cornerRadius: 0.006
+}
 export const PICK_COLOR = 0xe8d4a8
 export const STRUM_FRACTION = 0.3
-export const STRUM_MAX_SECONDS = 0.1
 /** How far the pick hovers over the strings between strokes, in the instrument's unit. */
 export const STRUM_HOVER_LIFT = 0.01

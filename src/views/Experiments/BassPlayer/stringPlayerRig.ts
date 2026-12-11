@@ -96,35 +96,100 @@ const findFinger = (model: THREE.Object3D, side: HandSide, finger: HandDigit): F
   }
 }
 
-const Y_AXIS = new THREE.Vector3(0, 1, 0)
+const Z_AXIS = new THREE.Vector3(0, 0, 1)
 
 /**
- * Pinches a pick on the right index fingertip: a flat triangle, its point out past the finger
- * along the finger's own direction, carried by the fingertip bone.
+ * A triangle with rounded corners: each corner is cut short along its two edges and joined by a
+ * curve through the corner itself.
+ * @param width - The base's width
+ * @param length - The height, base to point
+ * @param radius - How far each corner is cut back along its edges
+ * @returns The outline, base centred on the origin, the point toward +Y
+ */
+const roundedTriangle = (width: number, length: number, radius: number): THREE.Shape => {
+  const corners = [
+    new THREE.Vector2(-width / 2, -length / 2),
+    new THREE.Vector2(width / 2, -length / 2),
+    new THREE.Vector2(0, length / 2)
+  ]
+  const shape = new THREE.Shape()
+  corners.forEach((corner, index) => {
+    const before = corners[(index + corners.length - 1) % corners.length]
+    const after = corners[(index + 1) % corners.length]
+    const entry = corner.clone().add(before.clone().sub(corner).setLength(radius))
+    const exit = corner.clone().add(after.clone().sub(corner).setLength(radius))
+    if (index === 0) shape.moveTo(entry.x, entry.y)
+    else shape.lineTo(entry.x, entry.y)
+    shape.quadraticCurveTo(corner.x, corner.y, exit.x, exit.y)
+  })
+  shape.closePath()
+  return shape
+}
+
+/** The pick, and the fingertip bone that carries it. */
+type HeldPick = { mesh: THREE.Mesh; tip: THREE.Bone }
+
+/**
+ * Pinches a small rounded pick on the right index fingertip, its point out past the finger along
+ * the finger's own direction, carried by the fingertip bone.
  * @param model - The character, its right hand already in the picking pose
  * @param characterHeight - The character's height in world units
+ * @returns The pick and the bone that carries it
  */
-const holdPick = (model: THREE.Object3D, characterHeight: number): void => {
+const holdPick = (model: THREE.Object3D, characterHeight: number): HeldPick => {
   model.updateMatrixWorld(true)
   const { tip } = findFinger(model, 'Right', 'Index')
-  const { width, length, thickness, overhang } = PICK_SIZE
-  const shape = new THREE.Shape([
-    new THREE.Vector2((-width / 2) * characterHeight, (-length / 2) * characterHeight),
-    new THREE.Vector2((width / 2) * characterHeight, (-length / 2) * characterHeight),
-    new THREE.Vector2(0, (length / 2) * characterHeight)
-  ])
-  const pick = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(shape, { depth: thickness * characterHeight, bevelEnabled: false }),
+  const { width, length, thickness, overhang, cornerRadius } = PICK_SIZE
+  const mesh = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(
+      roundedTriangle(
+        width * characterHeight,
+        length * characterHeight,
+        cornerRadius * characterHeight
+      ),
+      { depth: thickness * characterHeight, bevelEnabled: false }
+    ),
     new THREE.MeshStandardMaterial({ color: PICK_COLOR, roughness: 0.4 })
   )
   const base = tip.parent?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3()
   const tipPosition = tip.getWorldPosition(new THREE.Vector3())
   const along = tipPosition.clone().sub(base).normalize()
-  pick.quaternion.setFromUnitVectors(Y_AXIS, along)
-  pick.position.copy(tipPosition).addScaledVector(along, (overhang - length / 2) * characterHeight)
-  pick.castShadow = true
-  model.parent?.add(pick)
-  tip.attach(pick)
+  mesh.position.copy(tipPosition).addScaledVector(along, (overhang - length / 2) * characterHeight)
+  mesh.castShadow = true
+  model.parent?.add(mesh)
+  tip.attach(mesh)
+  return { mesh, tip }
+}
+
+// Scratch space for laying the pick flat; written every frame.
+const pickAlong = new THREE.Vector3()
+const pickBase = new THREE.Vector3()
+const pickNormal = new THREE.Vector3()
+const pickSide = new THREE.Vector3()
+const pickBasis = new THREE.Matrix4()
+const pickWorld = new THREE.Quaternion()
+const tipWorld = new THREE.Quaternion()
+
+/**
+ * Lays the pick flat: its face parallel to the strings, so it lies between the thumb above and
+ * the finger below, its point along the finger.
+ * @param held - The pick and its fingertip bone
+ * @param instrument - The instrument whose face the pick lies parallel to
+ */
+const layPickFlat = ({ mesh, tip }: HeldPick, instrument: StringedInstrument): void => {
+  tip.updateWorldMatrix(true, false)
+  const base = tip.parent
+  if (!base) return
+  pickAlong
+    .setFromMatrixPosition(tip.matrixWorld)
+    .sub(pickBase.setFromMatrixPosition(base.matrixWorld))
+  pickAlong.normalize()
+  pickNormal.copy(Z_AXIS).transformDirection(instrument.group.matrixWorld)
+  pickNormal.addScaledVector(pickAlong, -pickNormal.dot(pickAlong)).normalize()
+  pickSide.crossVectors(pickAlong, pickNormal)
+  pickWorld.setFromRotationMatrix(pickBasis.makeBasis(pickSide, pickAlong, pickNormal))
+  tip.getWorldQuaternion(tipWorld)
+  mesh.quaternion.copy(tipWorld.invert().multiply(pickWorld))
 }
 
 const FINGER_JOINTS_PAST_KNUCKLE = [2, 3, 4]
@@ -414,7 +479,7 @@ export const createStringPlayerRig = (
   const restQuaternions = new Map(bones.map((bone) => [bone.name, bone.quaternion.clone()]))
   applyHandPose(bones, 'Left', spec.hands.fretPose, restQuaternions)
   applyHandPose(bones, 'Right', spec.hands.pluckPose, restQuaternions)
-  if (spec.hands.usesPick) holdPick(model, characterHeight)
+  const heldPick = spec.hands.usesPick ? holdPick(model, characterHeight) : null
   strapInstrument(model, instrument, spec.lengthToHeight, characterHeight)
 
   const { fretHand, pluckHand } = createHandSolvers(model, instrument, spec, characterHeight)
@@ -555,6 +620,7 @@ export const createStringPlayerRig = (
     strumTargets[0].point.z += STRUM_HOVER_LIFT * hoverAfterStroke(stroke)
     strumTargets[1].point.copy(strumTargets[0].point).add(thumbOverPick)
     pluckHand.place(strumTargets[0], strumTargets)
+    if (heldPick) layPickFlat(heldPick, instrument)
   }
 
   const update = (
