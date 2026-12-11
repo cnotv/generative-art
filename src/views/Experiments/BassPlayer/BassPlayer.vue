@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import * as THREE from 'three'
 import { getModel } from '@webgamekit/threejs'
 import type { LoadProgress } from '@webgamekit/threejs'
@@ -16,17 +16,21 @@ import { createBassPlayerRig } from './bassPlayerRig'
 import { readAudioAccent, readSoundingBassNotes } from './fretboard'
 import { buildStageLamps } from './stageLamps'
 import {
+  AUTOPLAY_BY_DEFAULT,
+  AUTOPLAY_QUERY,
   BASS_SONGS,
   CHARACTER_MODEL_PATH,
   CHARACTER_SCALE,
   DEFAULT_SONG_ID,
   SETUP_CONFIG,
+  SONG_QUERY,
   STAGE_FADE,
   VIEW_TARGET
 } from './config'
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 const route = useRoute()
+const router = useRouter()
 const store = useSceneViewStore()
 const stageLamps = buildStageLamps()
 
@@ -44,7 +48,16 @@ const playableSongs = BASS_SONGS.flatMap((bassSong) => {
   return song ? [{ ...bassSong, label: song.label, code: song.code }] : []
 })
 
-const reactiveConfig = createReactiveConfig({ song: DEFAULT_SONG_ID })
+const queriedSong = route.query[SONG_QUERY]
+const initialSongId = playableSongs.some(({ id }) => id === queriedSong)
+  ? String(queriedSong)
+  : DEFAULT_SONG_ID
+const shouldAutoplay =
+  route.query[AUTOPLAY_QUERY] === undefined
+    ? AUTOPLAY_BY_DEFAULT
+    : route.query[AUTOPLAY_QUERY] === 'true'
+
+const reactiveConfig = createReactiveConfig({ song: initialSongId })
 
 /** Written by Strudel's drawer every frame and read by the animation loop, so kept out of Vue. */
 let activeHaps: unknown[] = []
@@ -82,8 +95,9 @@ const stop = async (): Promise<void> => {
   await playback?.stopPlayback()
 }
 
-/** A new song takes over at once when one is already playing. */
+/** A new song takes over at once when one is already playing, and the link keeps the choice. */
 const handleConfigChange = (): void => {
+  void router.replace({ query: { ...route.query, [SONG_QUERY]: reactiveConfig.value.song } })
   if (isPlaying) void play()
 }
 
@@ -152,6 +166,9 @@ onMounted(async () => {
       animate({ timeline: timelineManager })
     }
   })
+  // A browser that has not seen the visitor interact keeps the audio suspended; Strudel resumes
+  // it on the first click or key press, and the song plays from there.
+  if (shouldAutoplay) void play()
   store.setLightTransitionEnabled(false)
 })
 

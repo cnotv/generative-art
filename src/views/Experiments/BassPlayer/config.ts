@@ -132,7 +132,14 @@ export const BASS_SONGS: BassSong[] = [
   { id: 'uptown-strut', bassSound: 'gm_slap_bass_1' },
   { id: 'late-fusion', bassSound: 'gm_slap_bass_1' }
 ]
-export const DEFAULT_SONG_ID = 'dust-and-diesel'
+export const DEFAULT_SONG_ID = 'uptown-strut'
+/**
+ * The page's query can pick the song, `?song=late-fusion`, and turn autoplay off with
+ * `?autoplay=false`; it plays on its own by default.
+ */
+export const SONG_QUERY = 'song'
+export const AUTOPLAY_QUERY = 'autoplay'
+export const AUTOPLAY_BY_DEFAULT = true
 
 /** Standard four string tuning, E1 A1 D2 G2, lowest string first. */
 export const OPEN_STRING_NOTES = [28, 33, 38, 43]
