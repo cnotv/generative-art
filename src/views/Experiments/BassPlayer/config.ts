@@ -188,7 +188,7 @@ export const BAND_MEMBER_LABELS: Record<BandMember, string> = {
  * kit is never hidden.
  */
 export const BAND_POSITIONS: Record<BandMember, CoordinateTuple> = {
-  guitar1: [-6.6, 0, 2.4],
+  guitar1: [-6.6, 0, 1.4],
   bass: [-3.5, 0, 0.6],
   guitar2: [4.8, 0, 1.2],
   drums: [0.4, 0, -2.6]
@@ -288,13 +288,13 @@ export const BASS_SPEC: StringedInstrumentSpec = {
       ring: [1.2, 1.1, 0.9],
       pinky: [1.1, 1.0, 0.8]
     },
-    fretWristOffset: [-0.033, -0.111, -0.022],
-    pluckWristOffset: [0.044, 0.1, 0.056],
-    fretKnuckleOffset: [0, -0.05, 0.022],
+    fretWristOffset: [-0.037, -0.125, -0.025],
+    pluckWristOffset: [0.05, 0.113, 0.063],
+    fretKnuckleOffset: [0, -0.056, 0.025],
     usesPick: false
   },
   openStringNotes: [28, 33, 38, 43],
-  lengthToHeight: 0.45,
+  lengthToHeight: 0.4,
   holdOffset: [-0.12, -0.135, 0.075]
 }
 
@@ -808,4 +808,19 @@ export const KICK_LOGO = {
   arcRadius: 270,
   letterSpacing: 0.92,
   textSpan: 1.9
+}
+
+/** The bones the drummer's torso turns and leans through, besides the neck's own nod. */
+export const TORSO_BONES = ['mixamorigSpine', 'mixamorigSpine2']
+/**
+ * How the torso follows the playing: it turns this many radians per character height of the
+ * piece's sideways offset, up to the limit, follows at the speed, settles back square over the
+ * seconds, and leans forward by the lean, in radians, on each stroke.
+ */
+export const TORSO_MOTION = {
+  gain: 1.2,
+  limit: 0.32,
+  followSpeed: 9,
+  settleSeconds: 1.1,
+  lean: 0.12
 }

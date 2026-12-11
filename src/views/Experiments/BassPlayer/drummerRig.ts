@@ -28,6 +28,7 @@ import {
   STRIKE_RISE_SPEED
 } from './config'
 import { buildDrumKit } from './drumKit'
+import { createDrummerTorso } from './drummerTorso'
 import { createUpperBodyNod } from './upperBodyNod'
 import type { DrumHit, DrumKitModel, DrumPiece, NodStyle } from './types'
 
@@ -310,6 +311,8 @@ export const createDrummerRig = (model: THREE.Object3D, nodStyle: NodStyle): Dru
     }
   })
   const upperBodyNod = createUpperBodyNod(model, nodStyle)
+  const torso = createDrummerTorso(model)
+  let secondsSinceStroke = Number.POSITIVE_INFINITY
   const footTurn = new THREE.Quaternion()
   let secondsSinceKick = Number.POSITIVE_INFINITY
 
@@ -334,6 +337,8 @@ export const createDrummerRig = (model: THREE.Object3D, nodStyle: NodStyle): Dru
       if (!arm) return
       arm.piece = piece
       arm.secondsSinceStrike = 0
+      secondsSinceStroke = 0
+      torso.turnToward(piece)
     })
   }
 
@@ -366,6 +371,8 @@ export const createDrummerRig = (model: THREE.Object3D, nodStyle: NodStyle): Dru
     kickFoot.hold()
     upperBodyNod.step(accent, delta)
     secondsSinceKick += delta
+    secondsSinceStroke += delta
+    torso.step(Math.max(strokeDepth(secondsSinceStroke), strokeDepth(secondsSinceKick)), delta)
     kit.pressPedal(strokeDepth(secondsSinceKick))
     kickFoot.foot.quaternion
       .copy(kickFoot.footRest)
