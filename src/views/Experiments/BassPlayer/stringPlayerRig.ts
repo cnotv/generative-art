@@ -19,7 +19,6 @@ import {
   HAND_DIRECTION_BONE_FINGER,
   INSTRUMENT_COLORS,
   INSTRUMENT_HOLD_BONE,
-  INSTRUMENT_HOLD_OFFSET,
   INSTRUMENT_NECK_TILT,
   INSTRUMENT_NECK_YAW,
   LEFT_ELBOW_POLE,
@@ -216,23 +215,20 @@ const shortenFingers = (model: THREE.Object3D): void => {
  * the body.
  * @param model - The character, already in the scene at its final scale
  * @param instrument - The instrument to hang
- * @param lengthToHeight - The instrument's length, as a fraction of the character's height
+ * @param spec - The instrument's size and where it hangs
  * @param characterHeight - The character's height in world units
  */
 const strapInstrument = (
   model: THREE.Object3D,
   instrument: StringedInstrument,
-  lengthToHeight: number,
+  spec: StringedInstrumentSpec,
   characterHeight: number
 ): void => {
   model.updateMatrixWorld(true)
   const holdBone = findBone(model, INSTRUMENT_HOLD_BONE)
   holdBone.getWorldPosition(instrument.group.position)
-  instrument.group.position.addScaledVector(
-    new THREE.Vector3(...INSTRUMENT_HOLD_OFFSET),
-    characterHeight
-  )
-  instrument.group.scale.setScalar(characterHeight * lengthToHeight)
+  instrument.group.position.addScaledVector(new THREE.Vector3(...spec.holdOffset), characterHeight)
+  instrument.group.scale.setScalar(characterHeight * spec.lengthToHeight)
   instrument.group.rotation.set(0, INSTRUMENT_NECK_YAW, INSTRUMENT_NECK_TILT, 'YZX')
   model.parent?.add(instrument.group)
   holdBone.attach(instrument.group)
@@ -480,7 +476,7 @@ export const createStringPlayerRig = (
   applyHandPose(bones, 'Left', spec.hands.fretPose, restQuaternions)
   applyHandPose(bones, 'Right', spec.hands.pluckPose, restQuaternions)
   const heldPick = spec.hands.usesPick ? holdPick(model, characterHeight) : null
-  strapInstrument(model, instrument, spec.lengthToHeight, characterHeight)
+  strapInstrument(model, instrument, spec, characterHeight)
 
   const { fretHand, pluckHand } = createHandSolvers(model, instrument, spec, characterHeight)
   const waitingPose = createWaitingPose({ model, bones, restQuaternions, characterHeight })

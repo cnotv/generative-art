@@ -294,7 +294,8 @@ export const BASS_SPEC: StringedInstrumentSpec = {
     usesPick: false
   },
   openStringNotes: [28, 33, 38, 43],
-  lengthToHeight: 0.5
+  lengthToHeight: 0.5,
+  holdOffset: [-0.12, -0.135, 0.075]
 }
 
 /**
@@ -411,7 +412,8 @@ export const GUITAR_SPEC: StringedInstrumentSpec = {
     usesPick: true
   },
   openStringNotes: [40, 45, 50, 55, 59, 64],
-  lengthToHeight: 0.5
+  lengthToHeight: 0.5,
+  holdOffset: [-0.12, -0.2, 0.075]
 }
 
 /** The middle pickup a guitar has between its neck and bridge ones, in the instrument's unit. */
@@ -445,8 +447,6 @@ export const INSTRUMENT_COLORS = {
   activeString: 0xfff1b8
 }
 
-/** Where the bass hangs on the body, in the spine bone's world frame at rest, in character heights. */
-export const INSTRUMENT_HOLD_OFFSET: CoordinateTuple = [-0.12, -0.135, 0.075]
 /** The neck rises toward the left hand, and swings forward so the arm can reach the nut, in radians. */
 export const INSTRUMENT_NECK_TILT = 0.45
 export const INSTRUMENT_NECK_YAW = -0.15
@@ -721,9 +721,17 @@ export const DRUM_KIT: Record<
   ride: { position: [-0.28, 0.6, 0.32], radius: 0.085, tilt: 0.3, hand: 'Right', cymbal: true }
 }
 /** The kick drum: its centre, radius and depth, in character heights from the drummer's feet. */
-export const KICK_DRUM = { position: [0, 0.12, 0.46] as CoordinateTuple, radius: 0.12, depth: 0.14 }
+export const KICK_DRUM = { position: [0, 0.12, 0.5] as CoordinateTuple, radius: 0.12, depth: 0.16 }
+/** The kick pedal: its plate length, and how the beater swings, in radians, from rest to the strike. */
+export const KICK_PEDAL = {
+  plateLength: 0.15,
+  plateWidth: 0.05,
+  beaterRest: -0.35,
+  beaterStrike: 0.45,
+  plateTravel: 0.22
+}
 /** The stool's seat radius and thickness, in character heights; its height fits the seated drummer. */
-export const DRUM_STOOL = { radius: 0.07, thickness: 0.025 }
+export const DRUM_STOOL = { radius: 0.085, thickness: 0.035, legSpread: 0.1 }
 /** A drum shell's depth, in character heights. */
 export const DRUM_SHELL_DEPTH = 0.06
 export const DRUM_COLORS = {
@@ -731,7 +739,9 @@ export const DRUM_COLORS = {
   head: 0xf1ece0,
   cymbal: 0xd9c48a,
   hardware: 0xbfc3cc,
-  stool: 0x3a3646,
+  stool: 0x8fc9bd,
+  rim: 0xe6e0ee,
+  lug: 0xdfe2ea,
   stick: 0xe8d4a8
 }
 
@@ -740,10 +750,10 @@ export const DRUM_COLORS = {
  * far past the wrist. The tip is aimed at its piece; the wrist hangs back toward the shoulder by
  * the reach, and both rise by the lift between strokes.
  */
-export const STICK_LENGTH = 0.17
-export const STICK_RADIUS = 0.004
-export const STICK_GRIP_OFFSET = 0.04
-export const STICK_WRIST_REACH = 0.14
+export const STICK_LENGTH = 0.21
+export const STICK_RADIUS = 0.0055
+export const STICK_GRIP_OFFSET = 0.07
+export const STICK_WRIST_REACH = 0.2
 export const STICK_REST_LIFT = 0.07
 /** A stroke comes down onto the piece over this long, in seconds, then rises at the speed. */
 export const STRIKE_DOWN_SECONDS = 0.04
@@ -782,3 +792,15 @@ export const PICK_COLOR = 0xe8d4a8
 export const STRUM_FRACTION = 0.3
 /** How far the pick hovers over the strings between strokes, in the instrument's unit. */
 export const STRUM_HOVER_LIFT = 0.01
+
+/** The band's name on a banner behind the stage, in a red script on a white ribbon. */
+export const BAND_BANNER = {
+  text: 'The Sloppies',
+  position: [0, 11.4, -7] as CoordinateTuple,
+  width: 8,
+  height: 2.4,
+  ribbonColor: '#f1e6e0',
+  letterColor: '#d6454f',
+  outlineColor: '#ffffff',
+  font: "italic 700 330px 'Snell Roundhand', 'Apple Chancery', 'Brush Script MT', cursive"
+}

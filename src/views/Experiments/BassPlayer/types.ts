@@ -1,5 +1,6 @@
 import type * as THREE from 'three'
 import type { HandPoseDefinition } from '@webgamekit/rig'
+import type { CoordinateTuple } from '@webgamekit/animation'
 
 /** One rock, funk or jazz song the view offers, and the sounds each band member plays. */
 export type BandSong = {
@@ -144,6 +145,8 @@ export type StringedInstrumentSpec = {
   openStringNotes: number[]
   /** The instrument's overall length, as a fraction of the character's height. */
   lengthToHeight: number
+  /** Where it hangs on the body, in the chest bone's frame at rest, in character heights. */
+  holdOffset: CoordinateTuple
 }
 
 /** The parts of a Strudel hap the view reads; everything else on it is left alone. */
@@ -161,6 +164,11 @@ export type DrumKitModel = {
    * @param target - Written with the point
    */
   hitPoint: (piece: Exclude<DrumPiece, 'kick'>, target: THREE.Vector3) => THREE.Vector3
+  /**
+   * Moves the kick pedal's beater and footplate.
+   * @param depth - How far the pedal is pressed, from 0 at rest to 1 on the strike
+   */
+  pressPedal: (depth: number) => void
   dispose: () => void
 }
 

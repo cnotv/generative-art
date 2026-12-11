@@ -35,8 +35,10 @@ const UP = new THREE.Vector3(0, 1, 0)
 const STICK_SEGMENTS = 8
 /** The stick narrows to this much of its width at the tip. */
 const STICK_TIP_TAPER = 0.7
+/** The wooden bead at a stick's tip is this much wider than the shaft there. */
+const STICK_BEAD_SCALE = 0.9
 /** How far below the hip joint the seat sits, in character heights: the flesh of the seat. */
-const SEAT_BELOW_HIPS = 0.035
+const SEAT_BELOW_HIPS = 0.065
 const HAND_SIDES: HandSide[] = ['Left', 'Right']
 
 type StruckPiece = Exclude<DrumPiece, 'kick'>
@@ -127,8 +129,17 @@ const holdStick = (
   model.updateMatrixWorld(true)
   const hand = findBone(model, `mixamorig${side}Hand`)
   const knuckle = findBone(model, `mixamorig${side}HandMiddle1`)
-  const grip = hand.getWorldPosition(new THREE.Vector3())
-  const along = knuckle.getWorldPosition(new THREE.Vector3()).sub(grip).normalize()
+  const thumbWeb = findBone(model, `mixamorig${side}HandThumb2`).getWorldPosition(
+    new THREE.Vector3()
+  )
+  const indexBase = findBone(model, `mixamorig${side}HandIndex1`).getWorldPosition(
+    new THREE.Vector3()
+  )
+  const grip = thumbWeb.add(indexBase).multiplyScalar(0.5)
+  const along = knuckle
+    .getWorldPosition(new THREE.Vector3())
+    .sub(hand.getWorldPosition(new THREE.Vector3()))
+    .normalize()
   const length = STICK_LENGTH * characterHeight
   const start = grip.clone().addScaledVector(along, -STICK_GRIP_OFFSET * characterHeight)
   const geometry = new THREE.CylinderGeometry(
@@ -141,6 +152,16 @@ const holdStick = (
   stick.castShadow = true
   stick.position.copy(start).addScaledVector(along, length / 2)
   stick.quaternion.setFromUnitVectors(UP, along)
+  const bead = new THREE.Mesh(
+    new THREE.SphereGeometry(
+      STICK_RADIUS * characterHeight * STICK_BEAD_SCALE,
+      STICK_SEGMENTS,
+      STICK_SEGMENTS
+    ),
+    material
+  )
+  bead.position.y = length / 2
+  stick.add(bead)
   model.parent?.add(stick)
   hand.attach(stick)
   const tip = new THREE.Bone()
@@ -192,7 +213,14 @@ export const createDrummerRig = (model: THREE.Object3D, nodStyle: NodStyle): Dru
   const kickFoot = sit(model)
   model.updateMatrixWorld(true)
   const hipsHeight = findBone(model, HIPS_BONE).getWorldPosition(new THREE.Vector3()).y
-  const kit = buildDrumKit((hipsHeight - model.position.y) / characterHeight - SEAT_BELOW_HIPS)
+  const footOnKit = findBone(model, 'mixamorigRightFoot')
+    .getWorldPosition(new THREE.Vector3())
+    .sub(model.position)
+    .divideScalar(characterHeight)
+  const kit = buildDrumKit((hipsHeight - model.position.y) / characterHeight - SEAT_BELOW_HIPS, [
+    footOnKit.x,
+    footOnKit.z
+  ])
   kit.group.position.copy(model.position)
   kit.group.scale.setScalar(characterHeight)
   model.parent?.add(kit.group)
@@ -273,6 +301,7 @@ export const createDrummerRig = (model: THREE.Object3D, nodStyle: NodStyle): Dru
     kickFoot.hold()
     upperBodyNod.step(accent, delta)
     secondsSinceKick += delta
+    kit.pressPedal(strokeDepth(secondsSinceKick))
     kickFoot.foot.quaternion
       .copy(kickFoot.footRest)
       .multiply(footTurn.setFromAxisAngle(X_AXIS, KICK_FOOT_ANGLE * strokeDepth(secondsSinceKick)))

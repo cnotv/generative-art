@@ -19,6 +19,7 @@ import LoadingOverlay from '@/components/LoadingOverlay.vue'
 import { drumPieceOfSound, readDrumHits } from './drumHits'
 import { createDrummerRig } from './drummerRig'
 import { accentWeights, readAudioAccent, readSoundingNotes } from './fretboard'
+import { buildBandBanner } from './bandBanner'
 import { buildStageLamps } from './stageLamps'
 import { buildStringedInstrument } from './stringedInstrument'
 import { createStringPlayerRig } from './stringPlayerRig'
@@ -49,6 +50,7 @@ const route = useRoute()
 const router = useRouter()
 const store = useSceneViewStore()
 const stageLamps = buildStageLamps()
+const bandBanner = buildBandBanner()
 
 const loadingVisible = ref(true)
 const loadingStage = ref('Loading…')
@@ -256,7 +258,7 @@ onMounted(async () => {
     onProgress: handleProgress,
     defineSetup: async ({ scene, world, getDelta, animate }) => {
       scene.fog = new THREE.Fog(STAGE_FADE.color, STAGE_FADE.near, STAGE_FADE.far)
-      scene.add(stageLamps.group)
+      scene.add(stageLamps.group, bandBanner.mesh)
       const loadCharacter = (member: BandMember) =>
         getModel(scene, world, CHARACTER_MODEL_PATH, {
           name: `${member}-player`,
@@ -339,6 +341,7 @@ onUnmounted(() => {
   void stop()
   store.cleanup()
   stageLamps.dispose()
+  bandBanner.dispose()
   unregisterViewConfig(route.name as string)
 })
 </script>
