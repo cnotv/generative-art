@@ -288,13 +288,13 @@ export const BASS_SPEC: StringedInstrumentSpec = {
       ring: [1.2, 1.1, 0.9],
       pinky: [1.1, 1.0, 0.8]
     },
-    fretWristOffset: [-0.03, -0.1, -0.02],
-    pluckWristOffset: [0.04, 0.09, 0.05],
-    fretKnuckleOffset: [0, -0.045, 0.02],
+    fretWristOffset: [-0.033, -0.111, -0.022],
+    pluckWristOffset: [0.044, 0.1, 0.056],
+    fretKnuckleOffset: [0, -0.05, 0.022],
     usesPick: false
   },
   openStringNotes: [28, 33, 38, 43],
-  lengthToHeight: 0.5,
+  lengthToHeight: 0.45,
   holdOffset: [-0.12, -0.135, 0.075]
 }
 
@@ -406,13 +406,13 @@ export const GUITAR_SPEC: StringedInstrumentSpec = {
       ring: [1.0, 1.0, 0.8],
       pinky: [1.0, 1.0, 0.8]
     },
-    fretWristOffset: [-0.029, -0.096, -0.019],
-    pluckWristOffset: [0.04, 0.08, 0.048],
-    fretKnuckleOffset: [0, -0.043, 0.02],
+    fretWristOffset: [-0.032, -0.107, -0.021],
+    pluckWristOffset: [0.044, 0.089, 0.053],
+    fretKnuckleOffset: [0, -0.048, 0.022],
     usesPick: true
   },
   openStringNotes: [40, 45, 50, 55, 59, 64],
-  lengthToHeight: 0.5,
+  lengthToHeight: 0.45,
   holdOffset: [-0.12, -0.2, 0.075]
 }
 
