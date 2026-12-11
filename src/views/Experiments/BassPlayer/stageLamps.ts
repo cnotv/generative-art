@@ -5,6 +5,10 @@ import { STAGE_LAMP_AIM, STAGE_LAMP_SHAPE, STAGE_LAMPS, STAGE_TRUSS_COLOR } from
 const ROUND_SEGMENTS = 20
 /** The beam is smooth shaded by angle, so it needs more sides than the lamp to hide its facets. */
 const BEAM_SEGMENTS = 64
+/** A cut tip rather than a point, so the sides never meet in one place. */
+const BEAM_TOP_RADIUS = 0.02
+/** Rings along the beam, so its fade in near the lens is smooth across vertices. */
+const BEAM_HEIGHT_SEGMENTS = 8
 const TRUSS_THICKNESS = 0.25
 const TRUSS_OVERHANG = 1.5
 const HOUSING_TAPER = 0.8
@@ -52,18 +56,28 @@ const BEAM_FRAGMENT_SHADER = `
   void main() {
     float edgeFade = pow(vFacing, 2.0);
     float lengthFade = pow(1.0 - clamp(vAlongBeam, 0.0, 1.0), 1.2);
+    // The beam fades in just past the lens, so the cone's tip, where every side meets and the
+    // facing swings round in a fan, never shows; it read as the lamp spinning.
+    lengthFade *= smoothstep(0.0, 0.12, vAlongBeam);
     gl_FragColor = vec4(color, opacity * edgeFade * lengthFade);
   }
 `
 
 /**
- * A unit beam: a cone with its tip at the lamp and its base one unit down, one unit wide, scaled
+ * A unit beam: a cone, its tip cut just short of a point, at the lamp and its base one unit down, one unit wide, scaled
  * each frame to reach the aim point at exactly the light's own spread.
  * @param color - The lamp's gel colour
  * @returns The beam mesh
  */
 const buildBeam = (color: number): THREE.Mesh => {
-  const geometry = new THREE.ConeGeometry(1, 1, BEAM_SEGMENTS, 1, true)
+  const geometry = new THREE.CylinderGeometry(
+    BEAM_TOP_RADIUS,
+    1,
+    1,
+    BEAM_SEGMENTS,
+    BEAM_HEIGHT_SEGMENTS,
+    true
+  )
   geometry.translate(0, -1 / 2, 0)
   return new THREE.Mesh(
     geometry,

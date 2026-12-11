@@ -201,4 +201,6 @@ front lamps' beams stay hidden, because they hang between the camera and the pla
 wash over the whole frame; their light still shines. Fog in the backdrop colour fades the floor
 and the far lamps into the dark. The lens sits a hair below the housing's open end: in the same plane
 the two fought over every pixel, a checker that flickered as the lamp turned and read as spinning
-on a phone's shallower depth buffer.
+on a phone's shallower depth buffer. The beam also fades in just past the lens: at a cone's tip every side
+meets in one point, and fading each side by how squarely it faces the viewer turned that point
+into a fan of stripes that wheeled round as the lamp moved, so the beam starts a little below it.
