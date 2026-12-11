@@ -524,6 +524,8 @@ watch(
       hasRestoredAutosave = true
       const saved = loadRigAutosave()
       if (saved) rig.restoreAutosave(saved)
+      const posesFromQuery = new URLSearchParams(window.location.search).get('poses')
+      if (posesFromQuery) reactiveConfig.value.poses = posesFromQuery
     }
   }
 )
@@ -531,6 +533,8 @@ watch(
   () => reactiveConfig.value.poses,
   async (url) => {
     await rig.importJson(url)
+    const [firstFrame] = rig.keyframeFrames.value
+    if (firstFrame !== undefined) reactiveConfig.value.frame = firstFrame
   }
 )
 watch(
