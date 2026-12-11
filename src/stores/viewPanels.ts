@@ -3,26 +3,22 @@ import { ref } from 'vue'
 
 export interface ViewPanelsConfig {
   showConfig: boolean
-  showElements: boolean
 }
 
 export const useViewPanelsStore = defineStore('viewPanels', () => {
   const viewPanels = ref<ViewPanelsConfig>({
-    showConfig: false,
-    showElements: true
+    showConfig: false
   })
 
   const setViewPanels = (config: Partial<ViewPanelsConfig>) => {
     viewPanels.value = {
-      showConfig: config.showConfig ?? false,
-      showElements: config.showElements ?? true
+      showConfig: config.showConfig ?? false
     }
   }
 
   const clearViewPanels = () => {
     viewPanels.value = {
-      showConfig: false,
-      showElements: true
+      showConfig: false
     }
   }
 

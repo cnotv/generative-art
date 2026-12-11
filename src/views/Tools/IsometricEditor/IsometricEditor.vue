@@ -386,7 +386,7 @@ const initScene = async (): Promise<void> => {
 }
 
 onMounted(() => {
-  setViewPanels({ showConfig: true, showElements: true })
+  setViewPanels({ showConfig: true })
   registerViewConfig(route.name as string, reactiveConfig, configControls, applyConfig, {
     clearAll,
     loadPreset

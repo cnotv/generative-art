@@ -3,7 +3,9 @@ import { join } from 'node:path'
 import { ROOT, discoverRoutes, ogImage, DEFAULT_OG_IMAGE } from './routes.mjs'
 
 const DIST = process.env.DIST_DIR || join(ROOT, 'dist')
-const SITE_URL = process.env.SITE_URL || 'https://cnotv.xyz'
+// The cloud deployment's address: cnotv.xyz is another site, which answers these paths with its
+// own homepage, so share previews pointing there showed that page instead of the route's image.
+const SITE_URL = process.env.SITE_URL || 'https://lab.cnotv.xyz'
 const DEFAULT_DESCRIPTION =
   'Interactive generative art, 3D experiments, and games built with Three.js and Vue.'
 
@@ -17,6 +19,7 @@ const injectMeta = (html, { title, description, url, image }) => {
     .replace(/(<meta property="og:description" content=")[^"]*"/, `$1${description}"`)
     .replace(/(<meta property="og:image" content=")[^"]*"/, `$1${image}"`)
     .replace(/(<meta property="og:url" content=")[^"]*"/, `$1${url}"`)
+    .replace(/(<link rel="canonical" href=")[^"]*"/, `$1${url}"`)
     .replace(/(<meta name="twitter:title" content=")[^"]*"/, `$1${title}"`)
     .replace(/(<meta name="twitter:description" content=")[^"]*"/, `$1${description}"`)
     .replace(/(<meta name="twitter:image" content=")[^"]*"/, `$1${image}"`)

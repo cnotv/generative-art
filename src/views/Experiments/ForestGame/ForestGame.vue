@@ -271,7 +271,7 @@ onMounted(async () => {
   registerViewConfig(route.name as string, reactiveConfig, configControls)
 
   await store.init(canvas.value, setupConfig, {
-    viewPanels: { showConfig: true, showElements: false },
+    viewPanels: { showConfig: true },
     playMode: true,
     defineSetup: async (params) => {
       const { ground, scene, world } = params

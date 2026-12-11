@@ -362,7 +362,7 @@ onMounted(async () => {
   prepareView()
 
   await store.init(canvas.value, setupConfig, {
-    viewPanels: { showConfig: true, showScene: true, showElements: false },
+    viewPanels: { showConfig: true, showScene: true },
     playMode: true,
     onProgress: handleProgress,
     defineSetup: async ({ scene, camera, world, getDelta, animate }) => {

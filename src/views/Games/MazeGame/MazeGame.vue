@@ -472,7 +472,7 @@ onMounted(async () => {
   window.addEventListener('keydown', handleSpacebar)
 
   await store.init(canvas.value, setupConfig, {
-    viewPanels: { showConfig: false, showElements: false },
+    viewPanels: { showConfig: false },
     playMode: true,
     onProgress: handleProgress,
     defineSetup: async ({ scene, camera, world, getDelta, animate }) => {

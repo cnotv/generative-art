@@ -14,6 +14,8 @@ const INDEX_HTML = `<!doctype html><html><head>
 <title>Generative art</title>
 <meta property="og:title" content="Generative art" />
 <meta property="og:image" content="" />
+<meta property="og:url" content="" />
+<link rel="canonical" href="" />
 </head><body></body></html>`
 
 const dist = mkdtempSync(join(tmpdir(), 'route-html-'))
@@ -44,14 +46,24 @@ describe('generate-route-html', () => {
   it("points og:image at the route's own capture when it exists", () => {
     const html = readFileSync(join(dist, 'generative/CubeMatrix.html'), 'utf8')
     expect(html).toContain(
-      '<meta property="og:image" content="https://cnotv.xyz/og/generative/CubeMatrix.jpg"'
+      '<meta property="og:image" content="https://lab.cnotv.xyz/og/generative/CubeMatrix.jpg"'
+    )
+  })
+
+  it('points the canonical link and og:url at the route on the deployed site', () => {
+    const html = readFileSync(join(dist, 'generative/CubeMatrix.html'), 'utf8')
+    expect(html).toContain(
+      '<link rel="canonical" href="https://lab.cnotv.xyz/generative/CubeMatrix"'
+    )
+    expect(html).toContain(
+      '<meta property="og:url" content="https://lab.cnotv.xyz/generative/CubeMatrix"'
     )
   })
 
   it('falls back to the landing page capture when the route has none', () => {
     const html = readFileSync(join(dist, 'games/MazeGame.html'), 'utf8')
     expect(html).toContain(
-      '<meta property="og:image" content="https://cnotv.xyz/og/experiments/LandingPage.jpg"'
+      '<meta property="og:image" content="https://lab.cnotv.xyz/og/experiments/LandingPage.jpg"'
     )
   })
 })

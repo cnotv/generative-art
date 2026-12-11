@@ -588,7 +588,7 @@ const onResize = (): void => {
 }
 
 onMounted(async () => {
-  setViewPanels({ showConfig: true, showElements: true })
+  setViewPanels({ showConfig: true })
   registerViewConfig(route.name as string, reactiveConfig, configControls, undefined, { clearPath })
   pathInteraction.mount()
   window.addEventListener('resize', onResize)
