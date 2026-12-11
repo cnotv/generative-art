@@ -19,7 +19,6 @@ import type {
   LightsConfig
 } from '@webgamekit/threejs'
 import { createTimelineManager } from '@webgamekit/animation'
-import { usePanelsStore } from '@/stores/panels'
 import { useViewPanelsStore } from '@/stores/viewPanels'
 import { useDebugSceneStore } from '@/stores/debugScene'
 import type { SceneElement } from '@/stores/debugScene'
@@ -1147,7 +1146,6 @@ export const useSceneViewStore = defineStore('sceneView', () => {
   let activeToolsCleanup: (() => void) | null = null
   let environmentTextureStash: THREE.Texture | null = null
 
-  const panelsStore = usePanelsStore()
   const viewPanelsStore = useViewPanelsStore()
   const debugSceneStore = useDebugSceneStore()
   const elementPropertiesStore = useElementPropertiesStore()
@@ -1509,7 +1507,6 @@ export const useSceneViewStore = defineStore('sceneView', () => {
 
     viewPanelsStore.setViewPanels(resolvedOptions.viewPanels ?? {})
     updateSceneElements()
-    if (viewPanelsStore.viewPanels.showElements) panelsStore.openPanel('elements')
     isInitialized.value = true
   }
 

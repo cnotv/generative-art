@@ -120,7 +120,7 @@ describe('useSceneViewStore', () => {
       expect(store.isInitialized).toBe(true)
     })
 
-    it('should call setViewPanels and openPanel', async () => {
+    it('sets the view panels and opens no panel the URL did not ask for', async () => {
       const store = useSceneViewStore()
       const panelsStore = usePanelsStore()
       const viewPanelsStore = useViewPanelsStore()
@@ -129,8 +129,8 @@ describe('useSceneViewStore', () => {
       panelsStore.initRouteSync()
       await store.init(canvas, { camera: { position: [0, 5, 10] } })
 
-      expect(viewPanelsStore.viewPanels).toEqual({ showConfig: false, showElements: true })
-      expect(panelsStore.activePanels.has('elements')).toBe(true)
+      expect(viewPanelsStore.viewPanels).toEqual({ showConfig: false })
+      expect(panelsStore.activePanels.size).toBe(0)
     })
 
     it('should pass custom viewPanels from options', async () => {
@@ -146,7 +146,7 @@ describe('useSceneViewStore', () => {
         }
       )
 
-      expect(viewPanelsStore.viewPanels).toEqual({ showConfig: true, showElements: true })
+      expect(viewPanelsStore.viewPanels).toEqual({ showConfig: true })
     })
 
     it('should register element properties for camera when camera config is provided', async () => {

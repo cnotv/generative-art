@@ -165,7 +165,7 @@ onMounted(async () => {
   }
 
   await store.init(canvas.value, setupConfig, {
-    viewPanels: { showConfig: true, showElements: true },
+    viewPanels: { showConfig: true },
     onProgress: handleProgress,
     defineSetup: async ({ scene, world, camera, getDelta, animate }) => {
       let character: SlideshowCharacter = await spawnSlideshowCharacter(
