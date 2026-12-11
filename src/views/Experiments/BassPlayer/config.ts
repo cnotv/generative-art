@@ -188,10 +188,10 @@ export const BAND_MEMBER_LABELS: Record<BandMember, string> = {
  * kit is never hidden.
  */
 export const BAND_POSITIONS: Record<BandMember, CoordinateTuple> = {
-  guitar1: [-4.6, 0, 0.4],
-  bass: [-2.1, 0, 1],
-  guitar2: [4.2, 0, 0.6],
-  drums: [1.1, 0, -2.4]
+  guitar1: [-6.6, 0, 2.4],
+  bass: [-3.5, 0, 0.6],
+  guitar2: [4.8, 0, 1.2],
+  drums: [0.4, 0, -2.6]
 }
 /** Each guitarist's guitar body colour; the bass keeps its gloss black. */
 export const GUITAR_BODY_COLORS: Record<'guitar1' | 'guitar2', number> = {

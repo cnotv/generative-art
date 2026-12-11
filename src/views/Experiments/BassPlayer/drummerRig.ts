@@ -35,8 +35,6 @@ const X_AXIS = new THREE.Vector3(1, 0, 0)
 const UP = new THREE.Vector3(0, 1, 0)
 const STICK_SEGMENTS = 8
 /** The stick narrows to this much of its width at the tip. */
-/** Which way round the palm's cross product points for the right hand, and so the left the other way. */
-const PALM_SIGN = 1
 const STICK_TIP_TAPER = 0.7
 /** The wooden bead at a stick's tip is this much wider than the shaft there. */
 const STICK_BEAD_SCALE = 0.9
@@ -109,8 +107,6 @@ type Palm = {
   middle: THREE.Bone
   index: THREE.Bone
   pinky: THREE.Bone
-  /** Flips the cross product so the normal leaves the palm, for each side of the body. */
-  sign: number
 }
 
 // Scratch space for rolling a hand; written every frame, and the loop allocates nothing.
@@ -136,8 +132,7 @@ const findPalm = (model: THREE.Object3D, side: HandSide): Palm => ({
   hand: findBone(model, `mixamorig${side}Hand`),
   middle: findBone(model, `mixamorig${side}HandMiddle1`),
   index: findBone(model, `mixamorig${side}HandIndex1`),
-  pinky: findBone(model, `mixamorig${side}HandPinky1`),
-  sign: side === 'Right' ? PALM_SIGN : -PALM_SIGN
+  pinky: findBone(model, `mixamorig${side}HandPinky1`)
 })
 
 /**
@@ -147,11 +142,11 @@ const findPalm = (model: THREE.Object3D, side: HandSide): Palm => ({
  * @param centreX - The drummer's x, to tell inward from outward
  */
 const rollPalmDown = (palm: Palm, centreX: number): void => {
-  const { hand, middle, index, pinky, sign } = palm
+  const { hand, middle, index, pinky } = palm
   hand.getWorldPosition(handPosition)
   palmAlong.subVectors(middle.getWorldPosition(middlePosition), handPosition).normalize()
   palmAcross.subVectors(index.getWorldPosition(middlePosition), pinky.getWorldPosition(palmCross))
-  palmNormal.crossVectors(palmAlong, palmAcross).multiplyScalar(sign)
+  palmNormal.crossVectors(palmAlong, palmAcross)
   const inward = Math.sign(centreX - handPosition.x)
   palmGoal.set(inward * Math.sin(PALM_TILT), -Math.cos(PALM_TILT), 0)
   palmNormal.addScaledVector(palmAlong, -palmNormal.dot(palmAlong))
