@@ -151,5 +151,8 @@
   },
   "Picture Slideshow": {
     "description": "A character changes pictures by throwing one aside and catching the next, driven by a tap or a swipe."
+  },
+  "Bass Player": {
+    "description": "A rigged character plays bass along with the Strudel rock songs, fretting and plucking every note of the bass line."
   }
 }

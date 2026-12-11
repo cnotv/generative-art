@@ -1,0 +1,153 @@
+<script setup lang="ts">
+import { onMounted, onUnmounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import * as THREE from 'three'
+import { getModel } from '@webgamekit/threejs'
+import type { LoadProgress } from '@webgamekit/threejs'
+import { createTimelineManager } from '@webgamekit/animation'
+import { loadDefaultStrudelPlayback, STRUDEL_SONGS } from '@webgamekit/strudel-editor'
+import type { StrudelPlayback } from '@webgamekit/strudel-editor'
+import { createReactiveConfig, registerViewConfig, unregisterViewConfig } from '@/stores/viewConfig'
+import { useSceneViewStore } from '@/stores/sceneView'
+import LoadingOverlay from '@/components/LoadingOverlay.vue'
+import { buildBassModel } from './bassModel'
+import { createBassPlayerRig } from './bassPlayerRig'
+import { readSoundingBassNotes } from './fretboard'
+import {
+  BASS_SONGS,
+  CHARACTER_MODEL_PATH,
+  CHARACTER_SCALE,
+  DEFAULT_SONG_ID,
+  SETUP_CONFIG,
+  VIEW_TARGET
+} from './config'
+
+const canvas = ref<HTMLCanvasElement | null>(null)
+const route = useRoute()
+const store = useSceneViewStore()
+
+const loadingVisible = ref(true)
+const loadingStage = ref('Loading…')
+const loadingDetail = ref<string | undefined>(undefined)
+const handleProgress = (progress: LoadProgress): void => {
+  loadingVisible.value = !progress.done
+  loadingStage.value = progress.stage
+  loadingDetail.value = progress.detail
+}
+
+const playableSongs = BASS_SONGS.flatMap((bassSong) => {
+  const song = STRUDEL_SONGS.find((candidate) => candidate.id === bassSong.id)
+  return song ? [{ ...bassSong, label: song.label, code: song.code }] : []
+})
+
+const reactiveConfig = createReactiveConfig({ song: DEFAULT_SONG_ID })
+
+/** Written by Strudel's drawer every frame and read by the animation loop, so kept out of Vue. */
+let activeHaps: unknown[] = []
+let isPlaying = false
+let playback: StrudelPlayback | null = null
+
+const currentSong = () =>
+  playableSongs.find((song) => song.id === reactiveConfig.value.song) ?? playableSongs[0]
+
+const loadPlayback = async (): Promise<StrudelPlayback> => {
+  playback ??= await loadDefaultStrudelPlayback({
+    onEvaluated: () => undefined,
+    onFrame: (haps) => {
+      activeHaps = haps
+    },
+    onStopped: () => {
+      activeHaps = []
+    },
+    getDrawContext: () => null
+  })
+  return playback
+}
+
+const play = async (): Promise<void> => {
+  const song = currentSong()
+  if (!song) return
+  const strudel = await loadPlayback()
+  const result = await strudel.evaluateCode(song.code)
+  isPlaying = result.success
+}
+
+const stop = async (): Promise<void> => {
+  isPlaying = false
+  activeHaps = []
+  await playback?.stopPlayback()
+}
+
+/** A new song takes over at once when one is already playing. */
+const handleConfigChange = (): void => {
+  if (isPlaying) void play()
+}
+
+onMounted(async () => {
+  if (!canvas.value) return
+  registerViewConfig(
+    route.name as string,
+    reactiveConfig,
+    {
+      song: {
+        label: 'Song',
+        component: 'ButtonSelector',
+        options: playableSongs.map(({ id, label }) => ({ value: id, label }))
+      },
+      play: { label: 'Play', callback: 'play' },
+      stop: { label: 'Stop', callback: 'stop' }
+    },
+    handleConfigChange,
+    { play: () => void play(), stop: () => void stop() }
+  )
+
+  const setupConfig = {
+    ...SETUP_CONFIG,
+    orbit: { target: new THREE.Vector3(...VIEW_TARGET) }
+  }
+
+  await store.init(canvas.value, setupConfig, {
+    viewPanels: { showConfig: true },
+    onProgress: handleProgress,
+    defineSetup: async ({ scene, world, getDelta, animate }) => {
+      const character = await getModel(scene, world, CHARACTER_MODEL_PATH, {
+        name: 'bass-player',
+        position: [0, 0, 0],
+        scale: [CHARACTER_SCALE, CHARACTER_SCALE, CHARACTER_SCALE],
+        type: 'fixed',
+        hasGravity: false,
+        castShadow: true,
+        material: 'MeshLambertMaterial',
+        onProgress: handleProgress
+      })
+      const bass = buildBassModel()
+      const rig = createBassPlayerRig(character, bass)
+      const timelineManager = createTimelineManager()
+      timelineManager.addAction({
+        name: 'Play bass',
+        category: 'animation',
+        action: () => {
+          const song = currentSong()
+          const cycle = isPlaying && playback ? playback.readPosition().cycle : 0
+          const notes =
+            song && isPlaying ? readSoundingBassNotes(activeHaps, cycle, song.bassSound) : []
+          rig.update(notes, cycle, getDelta())
+        }
+      })
+      animate({ timeline: timelineManager })
+    }
+  })
+  store.setLightTransitionEnabled(false)
+})
+
+onUnmounted(() => {
+  void stop()
+  store.cleanup()
+  unregisterViewConfig(route.name as string)
+})
+</script>
+
+<template>
+  <canvas ref="canvas"></canvas>
+  <LoadingOverlay :visible="loadingVisible" :stage="loadingStage" :detail="loadingDetail" />
+</template>
