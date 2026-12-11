@@ -436,7 +436,7 @@ export const INSTRUMENT_WOOD_FINISH = {
   clearcoatRoughness: 0.06,
   envMapIntensity: 0.6
 }
-export const INSTRUMENT_CHROME = { metalness: 1, roughness: 0.18 }
+export const INSTRUMENT_CHROME = { metalness: 1, roughness: 0.08, envMapIntensity: 2.5 }
 
 /** The parts every stringed instrument shares the colour of. */
 export const INSTRUMENT_COLORS = {
@@ -708,22 +708,22 @@ export const DRUM_KIT: Record<
     cymbal: boolean
   }
 > = {
-  snare: { position: [0.03, 0.45, 0.27], radius: 0.055, tilt: 0.15, hand: 'Right', cymbal: false },
-  hihat: { position: [0.18, 0.51, 0.24], radius: 0.055, tilt: 0.05, hand: 'Left', cymbal: true },
-  highTom: { position: [0.07, 0.54, 0.37], radius: 0.045, tilt: 0.5, hand: 'Left', cymbal: false },
-  lowTom: { position: [-0.08, 0.54, 0.37], radius: 0.05, tilt: 0.5, hand: 'Right', cymbal: false },
+  snare: { position: [0, 0.52, 0.36], radius: 0.1, tilt: 0.12, hand: 'Right', cymbal: false },
+  hihat: { position: [0.28, 0.58, 0.28], radius: 0.1, tilt: 0.05, hand: 'Left', cymbal: true },
+  highTom: { position: [0.13, 0.6, 0.47], radius: 0.085, tilt: 0.6, hand: 'Left', cymbal: false },
+  lowTom: { position: [-0.13, 0.6, 0.47], radius: 0.09, tilt: 0.6, hand: 'Right', cymbal: false },
   floorTom: {
-    position: [-0.23, 0.37, 0.22],
-    radius: 0.065,
+    position: [-0.32, 0.48, 0.26],
+    radius: 0.12,
     tilt: 0.05,
     hand: 'Right',
     cymbal: false
   },
-  crash: { position: [0.23, 0.66, 0.34], radius: 0.075, tilt: 0.35, hand: 'Left', cymbal: true },
-  ride: { position: [-0.28, 0.6, 0.32], radius: 0.085, tilt: 0.3, hand: 'Right', cymbal: true }
+  crash: { position: [0.36, 0.86, 0.46], radius: 0.12, tilt: 0.3, hand: 'Left', cymbal: true },
+  ride: { position: [-0.4, 0.76, 0.42], radius: 0.14, tilt: 0.3, hand: 'Right', cymbal: true }
 }
 /** The kick drum: its centre, radius and depth, in character heights from the drummer's feet. */
-export const KICK_DRUM = { position: [0, 0.12, 0.5] as CoordinateTuple, radius: 0.12, depth: 0.16 }
+export const KICK_DRUM = { position: [0, 0.12, 0.58] as CoordinateTuple, radius: 0.12, depth: 0.16 }
 /** The kick pedal: its plate length, and how the beater swings, in radians, from rest to the strike. */
 export const KICK_PEDAL = {
   plateLength: 0.15,
@@ -735,7 +735,7 @@ export const KICK_PEDAL = {
 /** The stool's seat radius and thickness, in character heights; its height fits the seated drummer. */
 export const DRUM_STOOL = { radius: 0.085, thickness: 0.035, legSpread: 0.1 }
 /** A drum shell's depth, in character heights. */
-export const DRUM_SHELL_DEPTH = 0.06
+export const DRUM_SHELL_DEPTH = 0.08
 export const DRUM_COLORS = {
   shell: 0xb7a1c9,
   head: 0xf1ece0,

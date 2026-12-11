@@ -26,9 +26,9 @@ const LUG_SHARE = 0.55
 const LUG_INSET = 1.01
 const BELL_SHARE = 0.22
 const HIHAT_GAP = 0.012
-const TRIPOD_LENGTH = 0.11
-const TRIPOD_RISE = 0.012
-const TRIPOD_TILT = 1.2
+/** A stand's legs leave its post this high and reach this far out along the floor. */
+const TRIPOD_HEIGHT = 0.08
+const TRIPOD_REACH = 0.1
 const PEDAL_AXLE_HEIGHT = 0.03
 const PEDAL_PLATE_THICKNESS = 0.006
 const KICK_PEDAL_AXLE_GAP = 0.05
@@ -71,8 +71,9 @@ const buildMaterials = (): KitMaterials => ({
   head: new THREE.MeshStandardMaterial({ color: DRUM_COLORS.head, roughness: 0.7 }),
   cymbal: new THREE.MeshStandardMaterial({
     color: DRUM_COLORS.cymbal,
-    metalness: 0.7,
-    roughness: 0.3
+    metalness: 1,
+    roughness: 0.14,
+    envMapIntensity: 2.5
   }),
   hardware: new THREE.MeshStandardMaterial({ color: DRUM_COLORS.hardware, ...INSTRUMENT_CHROME }),
   stool: new THREE.MeshStandardMaterial({ color: DRUM_COLORS.stool, roughness: 0.85 }),
@@ -120,22 +121,34 @@ const lugsAround = (radius: number, depth: number, material: THREE.Material): TH
  * @param material - The hardware's finish
  * @returns The legs, resting on the floor
  */
+/**
+ * A thin rod between two points, for a leg that runs from a stand's post down to the floor.
+ * @param top - The end by the post
+ * @param bottom - The end on the floor
+ * @param material - The hardware's finish
+ * @returns The rod
+ */
+const strut = (top: THREE.Vector3, bottom: THREE.Vector3, material: THREE.Material): THREE.Mesh => {
+  const direction = top.clone().sub(bottom)
+  const leg = shadowed(
+    new THREE.Mesh(
+      new THREE.CylinderGeometry(STAND_RADIUS, STAND_RADIUS, direction.length(), 6),
+      material
+    )
+  )
+  leg.position.copy(top).add(bottom).multiplyScalar(0.5)
+  leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize())
+  return leg
+}
+
 const tripodLegs = (x: number, z: number, material: THREE.Material): THREE.Mesh[] =>
   Array.from({ length: 3 }, (_, index) => {
     const angle = (index / 3) * Math.PI * 2 + 0.5
-    const leg = shadowed(
-      new THREE.Mesh(
-        new THREE.CylinderGeometry(STAND_RADIUS, STAND_RADIUS, TRIPOD_LENGTH, 6),
-        material
-      )
+    return strut(
+      new THREE.Vector3(x, TRIPOD_HEIGHT, z),
+      new THREE.Vector3(x + Math.cos(angle) * TRIPOD_REACH, 0, z + Math.sin(angle) * TRIPOD_REACH),
+      material
     )
-    leg.position.set(
-      x + (Math.cos(angle) * TRIPOD_LENGTH) / 2,
-      TRIPOD_RISE,
-      z + (Math.sin(angle) * TRIPOD_LENGTH) / 2
-    )
-    leg.rotation.set(Math.sin(angle) * TRIPOD_TILT, 0, -Math.cos(angle) * TRIPOD_TILT)
-    return leg
   })
 
 /**
@@ -298,14 +311,15 @@ const buildStool = (seatHeight: number, materials: KitMaterials): THREE.Group =>
   stool.name = 'stool'
   const legs = Array.from({ length: 3 }, (_, index) => {
     const angle = (index / 3) * Math.PI * 2 + Math.PI / 6
-    const leg = cylinder(STAND_RADIUS * 1.5, seatHeight, materials.hardware)
-    leg.position.set(
-      (Math.cos(angle) * DRUM_STOOL.legSpread) / 2,
-      seatHeight / 2,
-      (Math.sin(angle) * DRUM_STOOL.legSpread) / 2
+    return strut(
+      new THREE.Vector3(0, seatHeight - DRUM_STOOL.thickness, 0),
+      new THREE.Vector3(
+        Math.cos(angle) * DRUM_STOOL.legSpread,
+        0,
+        Math.sin(angle) * DRUM_STOOL.legSpread
+      ),
+      materials.hardware
     )
-    leg.rotation.set(Math.sin(angle) * 0.25, 0, -Math.cos(angle) * 0.25)
-    return leg
   })
   stool.add(
     ...legs,
