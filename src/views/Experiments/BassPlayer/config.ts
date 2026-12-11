@@ -406,13 +406,13 @@ export const GUITAR_SPEC: StringedInstrumentSpec = {
       ring: [1.0, 1.0, 0.8],
       pinky: [1.0, 1.0, 0.8]
     },
-    fretWristOffset: [-0.032, -0.107, -0.021],
-    pluckWristOffset: [0.044, 0.089, 0.053],
-    fretKnuckleOffset: [0, -0.048, 0.022],
+    fretWristOffset: [-0.036, -0.12, -0.024],
+    pluckWristOffset: [0.05, 0.1, 0.06],
+    fretKnuckleOffset: [0, -0.054, 0.025],
     usesPick: true
   },
   openStringNotes: [40, 45, 50, 55, 59, 64],
-  lengthToHeight: 0.45,
+  lengthToHeight: 0.4,
   holdOffset: [-0.12, -0.2, 0.075]
 }
 
