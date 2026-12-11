@@ -9,6 +9,12 @@ const TRUSS_THICKNESS = 0.25
 const TRUSS_OVERHANG = 1.5
 const HOUSING_TAPER = 0.8
 const LENS_TO_HOUSING = 0.85
+/**
+ * The lens sits this far below the housing's open end, in housing radii. In the same plane the
+ * two fight over every pixel, which flickers as the lamp turns and is worst on a phone's shallower
+ * depth buffer.
+ */
+const LENS_DROP = 0.04
 /** The lamp model points its beam down its own negative y. */
 const LAMP_FORWARD = new THREE.Vector3(0, -1, 0)
 
@@ -80,11 +86,13 @@ const buildBeam = (color: number): THREE.Mesh => {
  * One stage lamp: a housing and glowing gel, the beam it throws, and the real spotlight at its
  * lens that lights and shadows the stage.
  * @param lamp - Its place, gel, shadow and sweep
+ * @param index - Its place in the rig, which names it
  * @returns The lamp
  */
-const buildLamp = (lamp: (typeof STAGE_LAMPS)[number]): StageLamp => {
+const buildLamp = (lamp: (typeof STAGE_LAMPS)[number], index: number): StageLamp => {
   const { housingRadius, housingLength, angle, penumbra, intensity } = STAGE_LAMP_SHAPE
   const model = new THREE.Group()
+  model.name = `stage-lamp-${index}`
   model.position.set(...(lamp.position as [number, number, number]))
 
   const housingGeometry = new THREE.CylinderGeometry(
@@ -96,6 +104,7 @@ const buildLamp = (lamp: (typeof STAGE_LAMPS)[number]): StageLamp => {
   housingGeometry.translate(0, housingLength / 2, 0)
   const lensGeometry = new THREE.CircleGeometry(housingRadius * LENS_TO_HOUSING, ROUND_SEGMENTS)
   lensGeometry.rotateX(Math.PI / 2)
+  lensGeometry.translate(0, -housingRadius * LENS_DROP, 0)
   const beam = buildBeam(lamp.color)
   beam.visible = lamp.showBeam
   model.add(

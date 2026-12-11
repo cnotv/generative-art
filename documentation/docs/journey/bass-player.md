@@ -174,6 +174,16 @@ result is blended over the playing pose by a weight that eases in and out. The f
 curl is worked out once at load, because posing a hand allocates, and the playing curl is put
 back before each frame's playing solve, so a blend never leaves the fingers half bent.
 
+## Autoplay on a phone
+
+A phone only lets a page start sound inside a tap, so a song asked for on load stays silent
+until one arrives. Two things lost that tap. The view only started Strudel once the character had
+loaded, so a tap while the scene was still loading reached nothing, and the visitor, seeing
+nothing happen, reloaded. And a Play pressed while Strudel was still loading started a second
+engine beside the first, because the view kept the loaded handle rather than the load itself.
+The view now listens for the first tap from the moment it mounts and asks for the song again
+inside it, and keeps the loading promise, so every Play waits for the same engine.
+
 ## Stage
 
 Every stage lamp is a real spotlight with its own model: a row on a truss behind the player and
@@ -189,4 +199,6 @@ than light. The beam instead fades by how directly each point faces the viewer, 
 the silhouette, and from the lamp to the floor, so it looks like haze catching the light. The
 front lamps' beams stay hidden, because they hang between the camera and the player and would
 wash over the whole frame; their light still shines. Fog in the backdrop colour fades the floor
-and the far lamps into the dark.
+and the far lamps into the dark. The lens sits a hair below the housing's open end: in the same plane
+the two fought over every pixel, a checker that flickered as the lamp turned and read as spinning
+on a phone's shallower depth buffer.

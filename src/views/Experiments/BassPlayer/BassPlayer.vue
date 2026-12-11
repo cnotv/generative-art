@@ -65,12 +65,18 @@ let isPlaying = false
 /** From asking for a song until its first sounds arrive, the character holds its waiting pose. */
 let isLoadingSong = false
 let playback: StrudelPlayback | null = null
+let playbackLoading: Promise<StrudelPlayback> | null = null
 
 const currentSong = () =>
   playableSongs.find((song) => song.id === reactiveConfig.value.song) ?? playableSongs[0]
 
-const loadPlayback = async (): Promise<StrudelPlayback> => {
-  playback ??= await loadDefaultStrudelPlayback({
+/**
+ * Loads Strudel once. The promise is what is kept, not its result, so a second Play pressed while
+ * the first is still loading waits for the same engine instead of starting another beside it.
+ * @returns The one playback handle
+ */
+const loadPlayback = (): Promise<StrudelPlayback> => {
+  playbackLoading ??= loadDefaultStrudelPlayback({
     onEvaluated: () => undefined,
     onFrame: (haps) => {
       activeHaps = haps
@@ -81,7 +87,16 @@ const loadPlayback = async (): Promise<StrudelPlayback> => {
     },
     getDrawContext: () => null
   })
-  return playback
+    .then((loaded) => {
+      playback = loaded
+      return loaded
+    })
+    .catch((error: unknown) => {
+      // A failed load is tried again on the next Play rather than kept failing.
+      playbackLoading = null
+      throw error
+    })
+  return playbackLoading
 }
 
 const play = async (): Promise<void> => {
@@ -101,6 +116,22 @@ const stop = async (): Promise<void> => {
   await playback?.stopPlayback()
 }
 
+/**
+ * A phone only lets a page start sound inside a tap. Autoplay asks for the song before any tap,
+ * so while it is still waiting the first tap anywhere asks again, inside that tap, which lets
+ * Strudel unlock the audio there. A tap that lands before Strudel has even loaded is not wasted
+ * either: loading starts inside it.
+ */
+const TAP_EVENTS = ['pointerup', 'touchend', 'click', 'keydown'] as const
+
+const stopWaitingForTap = (): void =>
+  TAP_EVENTS.forEach((eventName) => window.removeEventListener(eventName, playOnTap, true))
+
+function playOnTap(): void {
+  stopWaitingForTap()
+  if (!isPlaying || isLoadingSong) void play()
+}
+
 /** A new song takes over at once when one is already playing, and the link keeps the choice. */
 const handleConfigChange = (): void => {
   void router.replace({ query: { ...route.query, [SONG_QUERY]: reactiveConfig.value.song } })
@@ -109,6 +140,9 @@ const handleConfigChange = (): void => {
 
 onMounted(async () => {
   if (!canvas.value) return
+  // Listening from the start, so a tap while the scene is still loading starts the sound too.
+  if (shouldAutoplay)
+    TAP_EVENTS.forEach((eventName) => window.addEventListener(eventName, playOnTap, true))
   registerViewConfig(
     route.name as string,
     reactiveConfig,
@@ -172,13 +206,13 @@ onMounted(async () => {
       animate({ timeline: timelineManager })
     }
   })
-  // A browser that has not seen the visitor interact keeps the audio suspended; Strudel resumes
-  // it on the first click or key press, and the song plays from there.
+  // A browser that has not seen the visitor interact keeps the audio suspended until a tap.
   if (shouldAutoplay) void play()
   store.setLightTransitionEnabled(false)
 })
 
 onUnmounted(() => {
+  stopWaitingForTap()
   void stop()
   store.cleanup()
   stageLamps.dispose()
