@@ -795,14 +795,15 @@ export const STRUM_FRACTION = 0.3
 /** How far the pick hovers over the strings between strokes, in the instrument's unit. */
 export const STRUM_HOVER_LIFT = 0.01
 
-/** The band's name on a banner behind the stage, in a red script on a white ribbon. */
-export const BAND_BANNER = {
+/** The band's name, arched across the kick drum's front head in a red script. */
+export const KICK_LOGO = {
   text: 'The Sloppies',
-  position: [0, 11.4, -7] as CoordinateTuple,
-  width: 8,
-  height: 2.4,
-  ribbonColor: '#f1e6e0',
+  headColor: '#f1e6e0',
+  ringColor: '#d6454f',
   letterColor: '#d6454f',
   outlineColor: '#ffffff',
-  font: "italic 700 330px 'Snell Roundhand', 'Apple Chancery', 'Brush Script MT', cursive"
+  font: "italic 700 185px 'Snell Roundhand', 'Apple Chancery', 'Brush Script MT', cursive",
+  arcRadius: 270,
+  letterSpacing: 0.92,
+  textSpan: 1.9
 }

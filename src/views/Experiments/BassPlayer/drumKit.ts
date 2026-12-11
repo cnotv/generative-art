@@ -9,6 +9,7 @@ import {
   KICK_DRUM,
   KICK_PEDAL
 } from './config'
+import { buildKickLogoHead } from './kickLogo'
 import type { DrumKitModel, DrumPiece } from './types'
 
 const ROUND_SEGMENTS = 28
@@ -250,6 +251,10 @@ const buildKick = (
     hoop(KICK_DRUM.radius, KICK_DRUM.depth / 2, materials.rim),
     ...lugsAround(KICK_DRUM.radius * LUG_INSET, KICK_DRUM.depth, materials.lug)
   )
+  const { head: logoHead } = buildKickLogoHead(KICK_DRUM.radius * KICK_HEAD_INSET)
+  logoHead.rotation.x = -Math.PI / 2
+  logoHead.position.y = KICK_DRUM.depth / 2 + HEAD_LIFT
+  drum.add(logoHead)
   const headZ = KICK_DRUM.position[2] - KICK_DRUM.depth / 2
   const axleZ = headZ - KICK_PEDAL_AXLE_GAP
   const beaterLength = Math.hypot(headZ - axleZ, KICK_DRUM.position[1] - PEDAL_AXLE_HEIGHT) * 1.05
