@@ -757,6 +757,8 @@ export const STICK_RADIUS = 0.0055
 export const STICK_GRIP_OFFSET = 0.07
 export const STICK_WRIST_REACH = 0.2
 export const STICK_REST_LIFT = 0.07
+/** A matched grip's palm faces down, turned this far inward, in radians, so the thumbs ride on top. */
+export const PALM_TILT = 0.6
 /** A stroke comes down onto the piece over this long, in seconds, then rises at the speed. */
 export const STRIKE_DOWN_SECONDS = 0.04
 export const STRIKE_RISE_SPEED = 9

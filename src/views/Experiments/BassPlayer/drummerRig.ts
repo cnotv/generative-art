@@ -15,6 +15,7 @@ import {
   HIPS_BONE,
   KICK_FOOT_ANGLE,
   KNEE_BEND_SIGN,
+  PALM_TILT,
   LEG_SIDES,
   SEATED_HIP_BEND,
   STICK_GRIP_OFFSET,
@@ -34,6 +35,8 @@ const X_AXIS = new THREE.Vector3(1, 0, 0)
 const UP = new THREE.Vector3(0, 1, 0)
 const STICK_SEGMENTS = 8
 /** The stick narrows to this much of its width at the tip. */
+/** Which way round the palm's cross product points for the right hand, and so the left the other way. */
+const PALM_SIGN = 1
 const STICK_TIP_TAPER = 0.7
 /** The wooden bead at a stick's tip is this much wider than the shaft there. */
 const STICK_BEAD_SCALE = 0.9
@@ -100,6 +103,70 @@ const sit = (model: THREE.Object3D): Seat => {
   return { hold, foot, footRest: foot.quaternion.clone() }
 }
 
+/** A hand's own bones, from which its palm's facing is read. */
+type Palm = {
+  hand: THREE.Bone
+  middle: THREE.Bone
+  index: THREE.Bone
+  pinky: THREE.Bone
+  /** Flips the cross product so the normal leaves the palm, for each side of the body. */
+  sign: number
+}
+
+// Scratch space for rolling a hand; written every frame, and the loop allocates nothing.
+const palmAlong = new THREE.Vector3()
+const palmAcross = new THREE.Vector3()
+const palmNormal = new THREE.Vector3()
+const palmGoal = new THREE.Vector3()
+const palmFrom = new THREE.Vector3()
+const palmCross = new THREE.Vector3()
+const palmRoll = new THREE.Quaternion()
+const handWorld = new THREE.Quaternion()
+const handParentWorld = new THREE.Quaternion()
+const handPosition = new THREE.Vector3()
+const middlePosition = new THREE.Vector3()
+
+/**
+ * Collects the bones that say which way a hand's palm faces.
+ * @param model - The character
+ * @param side - Which hand
+ * @returns The palm
+ */
+const findPalm = (model: THREE.Object3D, side: HandSide): Palm => ({
+  hand: findBone(model, `mixamorig${side}Hand`),
+  middle: findBone(model, `mixamorig${side}HandMiddle1`),
+  index: findBone(model, `mixamorig${side}HandIndex1`),
+  pinky: findBone(model, `mixamorig${side}HandPinky1`),
+  sign: side === 'Right' ? PALM_SIGN : -PALM_SIGN
+})
+
+/**
+ * Turns a hand about its own stick axis so its palm faces down and a little inward, as it does
+ * in a matched grip, whatever way the arm solver left it rolled.
+ * @param palm - The hand's bones
+ * @param centreX - The drummer's x, to tell inward from outward
+ */
+const rollPalmDown = (palm: Palm, centreX: number): void => {
+  const { hand, middle, index, pinky, sign } = palm
+  hand.getWorldPosition(handPosition)
+  palmAlong.subVectors(middle.getWorldPosition(middlePosition), handPosition).normalize()
+  palmAcross.subVectors(index.getWorldPosition(middlePosition), pinky.getWorldPosition(palmCross))
+  palmNormal.crossVectors(palmAlong, palmAcross).multiplyScalar(sign)
+  const inward = Math.sign(centreX - handPosition.x)
+  palmGoal.set(inward * Math.sin(PALM_TILT), -Math.cos(PALM_TILT), 0)
+  palmNormal.addScaledVector(palmAlong, -palmNormal.dot(palmAlong))
+  palmGoal.addScaledVector(palmAlong, -palmGoal.dot(palmAlong))
+  palmFrom.crossVectors(palmNormal, palmGoal)
+  palmRoll.setFromAxisAngle(
+    palmAlong,
+    Math.atan2(palmAlong.dot(palmFrom), palmNormal.dot(palmGoal))
+  )
+  hand.getWorldQuaternion(handWorld)
+  hand.parent?.getWorldQuaternion(handParentWorld)
+  hand.quaternion.copy(handParentWorld.invert().multiply(palmRoll.multiply(handWorld)))
+  hand.updateMatrixWorld(true)
+}
+
 /** One arm with its stick: the chain, the tip it aims and where it is headed. */
 type StickArm = {
   side: HandSide
@@ -109,6 +176,7 @@ type StickArm = {
   piece: StruckPiece
   point: THREE.Vector3
   secondsSinceStrike: number
+  palm: Palm
 }
 
 /**
@@ -242,7 +310,8 @@ export const createDrummerRig = (model: THREE.Object3D, nodStyle: NodStyle): Dru
       pole: poles[side],
       piece,
       point: kit.hitPoint(piece, new THREE.Vector3()),
-      secondsSinceStrike: Number.POSITIVE_INFINITY
+      secondsSinceStrike: Number.POSITIVE_INFINITY,
+      palm: findPalm(model, side)
     }
   })
   const upperBodyNod = createUpperBodyNod(model, nodStyle)
@@ -293,6 +362,7 @@ export const createDrummerRig = (model: THREE.Object3D, nodStyle: NodStyle): Dru
     ikSolveTwoBoneChain(arm.chain, wristTarget, poleWorld.copy(model.position).add(arm.pole))
     arm.chain.root.updateMatrixWorld(true)
     ikSolveOneBoneAim(arm.chain.end, arm.tip, tipTarget)
+    rollPalmDown(arm.palm, model.position.x)
     arm.chain.end.updateMatrixWorld(true)
   }
 
