@@ -49,6 +49,7 @@ export const BONE_MARKER_RADIUS_FRACTION = 0.009
 export const BONE_MARKER_HIT_RADIUS_MULTIPLIER = 3
 export const BONE_MARKER_COLOR_DEFAULT = 0xb8c4f0
 export const BONE_MARKER_COLOR_SELECTED = 0xf0a8a0
+export const BONE_MARKER_COLOR_LINE = 0x8a9ee0
 /** Each hierarchy level below the root shrinks a marker by this factor, so depth reads visually. */
 export const BONE_MARKER_DEPTH_FALLOFF = 0.82
 /** A marker never shrinks past this fraction of its rig's base size, however deep the chain. */

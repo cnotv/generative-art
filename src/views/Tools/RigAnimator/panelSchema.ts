@@ -51,7 +51,9 @@ const boneControls = ({
           }
         },
         resetBone: { callback: 'resetBone', label: 'Reset Bone to Rest Pose' },
-        showBoneMarkers: { checkbox: true, label: 'Show Bone Markers' }
+        showBoneMarkers: { checkbox: true, label: 'Show Bone Markers' },
+        boneGizmoMode: { options: ['rotate', 'translate', 'off'], label: 'Gizmo' },
+        boneMarkerSize: { min: 0.2, max: 3, step: 0.1, label: 'Marker Size' }
       }
     : {})
 })

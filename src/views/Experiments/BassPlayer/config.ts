@@ -316,10 +316,19 @@ export const STRAP_SKIN_REACH = 0.1
 export const FRET_WRIST_OFFSET: CoordinateTuple = [-0.03, -0.1, -0.02]
 export const PLUCK_WRIST_OFFSET: CoordinateTuple = [0.04, 0.09, 0.05]
 /**
- * Where the fretting hand's lead knuckle sits relative to the note it presses, in the bass's unit:
- * below the neck's lower edge and a little in front of the board, so the fingers arch up over it.
+ * The line along the neck the fretting hand's lead knuckle runs on, in the bass's unit, whichever
+ * string it plays: just below the neck's lower (treble) edge and level with the strings, so the
+ * palm stays under the neck and the fingers arch up and over to the low strings, as in the
+ * reference videos. A knuckle placed relative to the note instead drops far below the neck on the
+ * high strings and floats in front of the board on the low ones.
  */
-export const FRET_KNUCKLE_OFFSET: CoordinateTuple = [0, -0.045, 0.02]
+export const FRET_KNUCKLE_LINE = { y: -0.045, z: 0.02 }
+/**
+ * The most the fretting wrist may bend, in radians: about 35 degrees, so the forearm and the
+ * hand read as one gentle arch. The hand's own direction above is what the fingers want, and
+ * the arm cannot always give it.
+ */
+export const FRET_WRIST_BEND_LIMIT = 3
 /** How far the wrist may drift from its first guess before the target counts as out of reach. */
 export const WRIST_OFFSET_LIMIT = 0.3
 /** Arm solve and fingertip measure rounds per frame; the wrist correction carries over frames. */
@@ -347,6 +356,12 @@ export const FRET_PRESS_POSITION = 0.75
 /** How far behind the neck the fretting thumb rests, in the bass's unit. */
 export const THUMB_BEHIND_NECK = 0.008
 /**
+ * How far apart the fretting knuckles sit along the neck, in the bass's unit. An idle fingertip
+ * rests over its own knuckle, not a whole fret away: reaching a fret per finger lays the fingers
+ * along the neck and stretches their skin, where a real hand's fingers cross the strings.
+ */
+export const FRET_KNUCKLE_SPACING = 0.021
+/**
  * Idle fretting fingertips rest on the strings, just touching, as a bassist's do to mute them.
  * The pressing fingertip comes down onto its note from a clear lift at the start of the note
  * and lifts again at its end, over these fractions of the note, so the fretting reads plainly.
@@ -372,7 +387,7 @@ export const PLUCK_FINGERS = ['Index', 'Middle'] as const
 export const PLUCK_FINGER_LANES = [0.011, -0.011]
 export const PLUCK_ALTERNATE_SECONDS = 0.3
 /** How quickly the fretting hand slides to a new fret, per second. */
-export const FRET_HAND_SPEED = 14
+export const FRET_HAND_SPEED = 24
 
 /** Elbow hints, in character heights from the character's own position. */
 export const LEFT_ELBOW_POLE: CoordinateTuple = [0.35, 0.55, -0.25]
@@ -416,14 +431,56 @@ export const NOD_LEVEL_FLOOR = 0.12
 /** The longest time step the spring takes at once, in seconds, so a slow frame cannot fling it. */
 export const NOD_MAX_STEP = 1 / 30
 
-/** The fretting hand closes round the neck; the plucking hand points two fingers. */
-export const FRET_HAND_POSE: HandPoseDefinition = {
-  thumb: [0.2, 0.2, 0.1],
-  index: [0.8, 1.4, 0.9],
-  middle: [0.8, 1.4, 0.9],
-  ring: [0.8, 1.4, 0.9],
-  pinky: [0.8, 1.4, 0.9]
-}
+/**
+ * The fretting hand's finger curls while it plays each string, lowest string first, learned from a
+ * real bassist rather than set by eye: MediaPipe hand landmarks on 2,163 frames of four
+ * CoverSolutions "Bass Only" play-along videos (Smoke On The Water, Lithium, Where Is My Mind?,
+ * Yellow), each frame paired with the note the isolated bass track was sounding (pYIN pitch) and
+ * placed on a string by `fingeringForNotes`. Each value is the median bend of that joint, knuckle
+ * first, in radians; the knuckle's is measured out of the palm's plane, so finger splay never
+ * reads as curl. The low string, furthest from the palm, takes the most knuckle bend. The
+ * knuckles are then re-aimed at each fingertip's point, so it is the two outer joints that carry
+ * the learned shape. The extraction script lives outside this repository.
+ */
+export const LEARNED_FRET_HAND_POSES: HandPoseDefinition[] = [
+  {
+    thumb: [0.281, 0.48, 0.148],
+    index: [0.926, 0.822, 0.552],
+    middle: [0.967, 0.717, 0.462],
+    ring: [1.208, 0.422, 0.277],
+    pinky: [0.859, 0.472, 0.817]
+  },
+  {
+    thumb: [0.306, 0.507, 0.18],
+    index: [0.861, 0.942, 0.52],
+    middle: [0.879, 0.858, 0.55],
+    ring: [1.106, 0.593, 0.346],
+    pinky: [0.782, 0.422, 0.891]
+  },
+  {
+    thumb: [0.312, 0.514, 0.162],
+    index: [0.66, 0.933, 0.561],
+    middle: [0.862, 0.944, 0.514],
+    ring: [1.002, 0.78, 0.458],
+    pinky: [0.593, 0.555, 0.899]
+  },
+  {
+    thumb: [0.314, 0.454, 0.206],
+    index: [0.39, 0.918, 0.729],
+    middle: [0.575, 0.943, 0.586],
+    ring: [0.706, 0.731, 0.546],
+    pinky: [0.407, 0.686, 0.854]
+  }
+]
+/**
+ * How far a fretting finger's learned curl may be scaled to land its tip on the string, from
+ * straight (0) to twice the learned bend, and how many halvings the fit takes each frame.
+ */
+export const FINGER_CURL_RANGE = [0, 2] as const
+export const FINGER_CURL_FIT_STEPS = 8
+/** How quickly the fretting fingers take the learned shape of a newly played string, per second. */
+export const FRET_POSE_SPEED = 12
+/** The plucking hand points two fingers. */
 export const PLUCK_HAND_POSE: HandPoseDefinition = {
   thumb: [0.7, 0.6, 0.5],
   index: [0.4, 0.4, 0.2],

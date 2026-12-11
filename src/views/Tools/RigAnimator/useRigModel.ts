@@ -190,6 +190,7 @@ export const useRigModel = (config: Ref<RigAnimatorConfig>) => {
     selectedBone,
     areMarkersVisible: markerVisibility.areMarkersVisible,
     setMarkersVisible: markerVisibility.setMarkersVisible,
+    setMarkerSize: markerVisibility.setMarkerSize,
     setScene,
     loadModel,
     runAutoRig,

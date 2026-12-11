@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import * as THREE from 'three'
-import { createBoneMarkers, computeRigDiagonal, pickBoneMarker } from './boneMarkers'
+import {
+  createBoneMarkers,
+  computeRigDiagonal,
+  pickBoneMarker,
+  setBoneMarkerSize,
+  setBoneMarkersVisible
+} from './boneMarkers'
 import { BONE_MARKER_HIT_RADIUS_MULTIPLIER, BONE_MARKER_MIN_SCALE } from './config'
 
 const markerRadius = (marker: THREE.Mesh): number =>
@@ -100,5 +106,36 @@ describe('pickBoneMarker', () => {
 
     expect(pickBoneMarker([markers[1]], ray)).toBe('near-camera')
     expect(picked).toBe('under-pointer')
+  })
+})
+
+describe('bone lines and marker size', () => {
+  const lines = (bones: THREE.Bone[]): THREE.Object3D[] =>
+    bones.flatMap((bone) => bone.children.filter((child) => child.name.startsWith('bone-line:')))
+
+  it('draws one line per bone that has a parent bone', () => {
+    const bones = buildChain(4)
+    createBoneMarkers(bones)
+
+    expect(lines(bones)).toHaveLength(3)
+  })
+
+  it('hides and shows the lines with the markers', () => {
+    const bones = buildChain(3)
+    const markers = createBoneMarkers(bones)
+
+    setBoneMarkersVisible(markers, false)
+
+    expect(lines(bones).every((line) => !line.visible)).toBe(true)
+  })
+
+  it('keeps the pick reach the same at any drawn size', () => {
+    const bones = buildChain(1)
+    const markers = createBoneMarkers(bones)
+    const reach = markerRadius(markers[0]) * BONE_MARKER_HIT_RADIUS_MULTIPLIER * 0.9
+    setBoneMarkerSize(markers, 0.25)
+    bones[0].updateMatrixWorld(true)
+
+    expect(pickBoneMarker(markers, rayTowardNegativeZ(reach, 0))).toBe('bone-0')
   })
 })

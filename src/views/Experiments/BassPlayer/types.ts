@@ -14,6 +14,9 @@ export type FretPosition = {
 
 export type FrettingFinger = 'Index' | 'Middle' | 'Ring' | 'Pinky'
 
+/** Any digit a hand solver can aim: the four fretting fingers and the thumb. */
+export type HandDigit = FrettingFinger | 'Thumb'
+
 /** A finger stopping a string at a fret. */
 export type FretPress = FretPosition & { finger: FrettingFinger }
 

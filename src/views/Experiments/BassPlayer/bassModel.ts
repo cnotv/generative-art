@@ -39,6 +39,15 @@ const INLAY_LIFT = 0.0002
 const KNOB_TAPER = 1.1
 const PICKUP_HEIGHT_TO_STRING = 0.8
 const HEADSTOCK_THICKNESS_TO_NECK = 0.6
+const NUT_LENGTH = 0.006
+const BRIDGE_PLATE_THICKNESS = 0.003
+const SADDLE_LENGTH = 0.012
+const SADDLE_WIDTH_TO_SPACING = 0.8
+/** Where the strings anchor through the bridge plate, as a fraction of its length behind the saddles. */
+const STRING_ANCHOR_TO_BRIDGE = 0.8
+/** How high up its post a string winds, as a fraction of the post. */
+const STRING_WIND_ON_POST = 0.6
+const Z_AXIS = new THREE.Vector3(0, 0, 1)
 
 const {
   bodyThickness,
@@ -160,6 +169,115 @@ const buildInlays = (): THREE.InstancedMesh => {
     inlays.setMatrixAt(index, placement.makeTranslation(x, y, fretboardTopZ + INLAY_LIFT))
   })
   return inlays
+}
+
+/**
+ * A length of string running straight between two points.
+ * @param start - One end, in the bass's unit
+ * @param end - The other end
+ * @param material - The string's finish
+ * @returns The string, placed
+ */
+const stringBetween = (
+  start: THREE.Vector3,
+  end: THREE.Vector3,
+  material: THREE.Material
+): THREE.Mesh => {
+  const run = new THREE.Vector3().subVectors(end, start)
+  const geometry = new THREE.CylinderGeometry(
+    stringRadius,
+    stringRadius,
+    run.length(),
+    STRING_SEGMENTS
+  )
+  geometry.rotateX(Math.PI / 2)
+  const string = new THREE.Mesh(geometry, material)
+  string.position.addVectors(start, end).multiplyScalar(1 / 2)
+  string.quaternion.setFromUnitVectors(Z_AXIS, run.normalize())
+  return string
+}
+
+/**
+ * The strings past the nut, each fanning out to its own tuner post, the low string's nearest.
+ * @param material - The strings' finish
+ * @returns The headstock strings, grouped
+ */
+const buildHeadstockStrings = (material: THREE.Material): THREE.Group => {
+  const headstockStrings = new THREE.Group()
+  headstockStrings.name = 'headstockStrings'
+  headstockStrings.add(
+    ...BASS_TUNER_X.map((tunerX, stringIndex) =>
+      stringBetween(
+        new THREE.Vector3(nutX, stringY(stringIndex), stringZ),
+        new THREE.Vector3(
+          nutX + tunerX,
+          BASS_TUNER_Y,
+          frontZ + TUNER_POST_HEIGHT * STRING_WIND_ON_POST
+        ),
+        material
+      )
+    )
+  )
+  return headstockStrings
+}
+
+/**
+ * A bone nut across the end of the board, its top touching the strings.
+ * @returns The nut
+ */
+const buildNut = (): THREE.Mesh => {
+  const height = stringZ - stringRadius - frontZ
+  const nut = boxAt(
+    [NUT_LENGTH, neckWidth, height],
+    [nutX + NUT_LENGTH / 2, 0, frontZ + height / 2],
+    matte(BASS_COLORS.inlay)
+  )
+  nut.name = 'nut'
+  return nut
+}
+
+/**
+ * A chrome bridge: a base plate on the body with one saddle under each string, the string's
+ * top-of-saddle point being where its sounding length ends, and the strings running on from
+ * the saddles down into the plate where they anchor.
+ * @param chrome - The bridge's finish
+ * @param stringMaterial - The strings' finish
+ * @returns The bridge
+ */
+const buildBridge = (chrome: THREE.Material, stringMaterial: THREE.Material): THREE.Group => {
+  const bridge = new THREE.Group()
+  bridge.name = 'bridge'
+  const plateTopZ = frontZ + BRIDGE_PLATE_THICKNESS
+  const saddleHeight = stringZ - stringRadius - plateTopZ
+  const saddles = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(SADDLE_LENGTH, stringSpacing * SADDLE_WIDTH_TO_SPACING, saddleHeight),
+    chrome,
+    STRING_COUNT
+  )
+  saddles.name = 'saddles'
+  const anchorX = bridgeX - BRIDGE_LENGTH * STRING_ANCHOR_TO_BRIDGE
+  bridge.add(
+    boxAt(
+      [BRIDGE_LENGTH, neckWidth * BRIDGE_WIDTH_TO_NECK, BRIDGE_PLATE_THICKNESS],
+      [bridgeX - BRIDGE_LENGTH / 2 + SADDLE_LENGTH / 2, 0, frontZ + BRIDGE_PLATE_THICKNESS / 2],
+      chrome
+    ),
+    placeInstances(
+      saddles,
+      Array.from({ length: STRING_COUNT }, (_, stringIndex) => ({
+        position: new THREE.Vector3(bridgeX, stringY(stringIndex), plateTopZ + saddleHeight / 2)
+      })),
+      new THREE.Quaternion()
+    ),
+    ...Array.from({ length: STRING_COUNT }, (_, stringIndex) =>
+      stringBetween(
+        new THREE.Vector3(bridgeX, stringY(stringIndex), stringZ),
+        new THREE.Vector3(anchorX, stringY(stringIndex), plateTopZ),
+        stringMaterial
+      )
+    )
+  )
+  return bridge
 }
 
 const buildStrings = (): THREE.Mesh[] =>
@@ -295,6 +413,7 @@ export const buildBassModel = (): BassModel => {
     )
 
   const strings = buildStrings()
+  const restingString = new THREE.MeshBasicMaterial({ color: BASS_COLORS.string })
   group.add(
     slabFromOutline(
       BASS_BODY_OUTLINE,
@@ -320,11 +439,9 @@ export const buildBassModel = (): BassModel => {
     ),
     pickup(neckPickupX),
     pickup(bridgePickupX),
-    boxAt(
-      [BRIDGE_LENGTH, neckWidth * BRIDGE_WIDTH_TO_NECK, stringHeight],
-      [bridgeX - BRIDGE_LENGTH / 2, 0, frontZ + stringHeight / 2],
-      neckFinish
-    ),
+    buildNut(),
+    buildBridge(chrome, restingString),
+    buildHeadstockStrings(restingString),
     buildControlPlate(chrome),
     buildFrets(chrome),
     buildInlays(),

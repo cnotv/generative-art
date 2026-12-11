@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import {
   BONE_MARKER_COLOR_DEFAULT,
   BONE_MARKER_COLOR_SELECTED,
+  BONE_MARKER_COLOR_LINE,
   BONE_MARKER_DEPTH_FALLOFF,
   BONE_MARKER_HIT_RADIUS_MULTIPLIER,
   BONE_MARKER_MIN_SCALE,
@@ -10,6 +11,8 @@ import {
 
 const MARKER_NAME_PREFIX = 'bone-marker:'
 const MARKER_SEGMENTS = 8
+/** Each marker's line to its parent bone, so showing and hiding a marker takes its line along. */
+const lineOfMarker = new WeakMap<THREE.Mesh, THREE.Line>()
 
 /**
  * How far the rig's bones spread in world space, so markers and the position panel field can
@@ -30,6 +33,48 @@ export const computeRigDiagonal = (bones: THREE.Bone[]): number => {
  */
 const boneDepth = (bone: THREE.Bone): number =>
   bone.parent instanceof THREE.Bone ? boneDepth(bone.parent) + 1 : 0
+
+/**
+ * Draw the bone as a line from its parent's joint to its own. It hangs off the parent so it
+ * follows the pose, and ends at the bone's local offset, which a rotation never changes.
+ * @param bone The bone to connect
+ * @param marker The bone's marker, which the line is kept with
+ */
+const addLineToParent = (bone: THREE.Bone, marker: THREE.Mesh): void => {
+  if (!(bone.parent instanceof THREE.Bone)) return
+  const geometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), bone.position])
+  const line = new THREE.Line(
+    geometry,
+    new THREE.LineBasicMaterial({ color: BONE_MARKER_COLOR_LINE, depthTest: false })
+  )
+  line.name = `bone-line:${bone.name}`
+  line.renderOrder = 998
+  bone.parent.add(line)
+  lineOfMarker.set(marker, line)
+}
+
+/**
+ * Show or hide every marker together with its line to the parent bone.
+ * @param markers The rig's bone markers
+ * @param visible Whether they render
+ */
+export const setBoneMarkersVisible = (markers: THREE.Mesh[], visible: boolean): void => {
+  markers.forEach((marker) => {
+    marker.visible = visible
+    const line = lineOfMarker.get(marker)
+    if (line) line.visible = visible
+  })
+}
+
+/**
+ * Resize how the markers are drawn. Picking ignores it: a pointer still hits a marker within the
+ * same reach as at normal size, so a small drawing stays easy to grab.
+ * @param markers The rig's bone markers
+ * @param size Multiplier on the drawn radius
+ */
+export const setBoneMarkerSize = (markers: THREE.Mesh[], size: number): void => {
+  markers.forEach((marker) => marker.scale.setScalar(size))
+}
 
 /**
  * Add a small clickable marker to every bone, parented to the bone itself so it tracks the
@@ -57,6 +102,7 @@ export const createBoneMarkers = (bones: THREE.Bone[]): THREE.Mesh[] => {
     marker.name = `${MARKER_NAME_PREFIX}${bone.name}`
     marker.renderOrder = 999
     bone.add(marker)
+    addLineToParent(bone, marker)
     return marker
   })
 }
@@ -93,8 +139,9 @@ export const pickBoneMarker = (
     marker.getWorldPosition(markerCentre)
     marker.getWorldScale(markerScale)
     const drawnRadius =
-      (marker.geometry as THREE.SphereGeometry).parameters.radius *
-      Math.max(markerScale.x, markerScale.y, markerScale.z)
+      ((marker.geometry as THREE.SphereGeometry).parameters.radius *
+        Math.max(markerScale.x, markerScale.y, markerScale.z)) /
+      marker.scale.x
     const distance = raycaster.ray.distanceToPoint(markerCentre)
     if (distance > drawnRadius * BONE_MARKER_HIT_RADIUS_MULTIPLIER) return best
     return best && best.distance <= distance ? best : { name: marker.name, distance }
