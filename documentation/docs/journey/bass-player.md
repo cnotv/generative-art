@@ -235,3 +235,15 @@ The drummer exposed a trap the bassist had hidden. Seating a character is a fixe
 was set once when the rig was built, and the drummer stood up again on the first frame: something
 between frames puts the legs back. The bassist never showed it because its knee bounce rewrites
 the legs every frame anyway. A pose that must hold is reapplied every frame, not set once.
+
+The guitarists are not bassists with a different body. A guitar neck is wider and the body bigger
+for its length, so the same hand grips read as a bass: the guitar's fretting hand keeps its
+fingers arched in a chord grip, and its picking hand pinches a pick and sweeps it across every
+string the chord uses, down on one chord and up on the next, instead of plucking one string with a
+finger. Each grip belongs to the instrument's spec, so a new instrument brings its own hands.
+
+Moving alike made the band look like one animation four times, so each member has their own
+style: which way the head turns, how fast the follower swings, and how much each kind of sound
+drives it. The rhythm guitarist is driven by their own riff and bangs their head, the lead
+guitarist sways slowly and tilts sideways, almost deaf to the drums, the bassist is locked to the
+kick, and the drummer rocks on every hit.
