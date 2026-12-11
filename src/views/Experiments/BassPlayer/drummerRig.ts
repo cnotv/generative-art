@@ -58,26 +58,44 @@ export const strokeDepth = (secondsSinceStrike: number): number =>
     ? secondsSinceStrike / STRIKE_DOWN_SECONDS
     : Math.exp(-(secondsSinceStrike - STRIKE_DOWN_SECONDS) * STRIKE_RISE_SPEED)
 
+/** The seated pose, held every frame: whatever resets the legs between frames is overridden. */
+type Seat = { hold: () => void; foot: THREE.Bone; footRest: THREE.Quaternion }
+
 /**
  * Seats the character: each thigh tips forward to level and its shin turns back to hang straight
  * down, so the feet stay flat, and the hips drop by what the thigh no longer reaches down.
  * @param model - The character
- * @returns The right foot's seated rest, for the kick to press from
+ * @returns The seat to hold every frame, and the right foot's seated rest for the kick
  */
-const sit = (model: THREE.Object3D): { foot: THREE.Bone; footRest: THREE.Quaternion } => {
+const sit = (model: THREE.Object3D): Seat => {
   const hips = findBone(model, HIPS_BONE)
   const turn = new THREE.Quaternion()
   const angle = KNEE_BEND_SIGN * SEATED_HIP_BEND
-  const thighLengths = LEG_SIDES.map((side) => {
+  const legs = LEG_SIDES.flatMap((side) => {
     const thigh = findBone(model, `mixamorig${side}UpLeg`)
     const shin = findBone(model, `mixamorig${side}Leg`)
-    thigh.quaternion.multiply(turn.setFromAxisAngle(X_AXIS, angle))
-    shin.quaternion.multiply(turn.setFromAxisAngle(X_AXIS, -angle))
-    return shin.position.length()
+    return [
+      {
+        bone: thigh,
+        seated: thigh.quaternion.clone().multiply(turn.setFromAxisAngle(X_AXIS, angle))
+      },
+      {
+        bone: shin,
+        seated: shin.quaternion.clone().multiply(turn.setFromAxisAngle(X_AXIS, -angle))
+      }
+    ]
   })
-  hips.position.y -= Math.max(...thighLengths) * (1 - Math.cos(SEATED_HIP_BEND))
+  const thighLength = Math.max(
+    ...LEG_SIDES.map((side) => findBone(model, `mixamorig${side}Leg`).position.length())
+  )
+  const seatedHipsY = hips.position.y - thighLength * (1 - Math.cos(SEATED_HIP_BEND))
+  const hold = (): void => {
+    legs.forEach(({ bone, seated }) => bone.quaternion.copy(seated))
+    hips.position.y = seatedHipsY
+  }
+  hold()
   const foot = findBone(model, 'mixamorigRightFoot')
-  return { foot, footRest: foot.quaternion.clone() }
+  return { hold, foot, footRest: foot.quaternion.clone() }
 }
 
 /** One arm with its stick: the chain, the tip it aims and where it is headed. */
@@ -251,6 +269,7 @@ export const createDrummerRig = (model: THREE.Object3D): DrummerRig => {
 
   const update = (hits: readonly DrumHit[], accent: number, delta: number): void => {
     strike(hits)
+    kickFoot.hold()
     upperBodyNod.step(accent, delta)
     secondsSinceKick += delta
     kickFoot.foot.quaternion

@@ -183,14 +183,15 @@ export const BAND_MEMBER_LABELS: Record<BandMember, string> = {
   drums: 'Drums'
 }
 /**
- * Where each member stands, in world units: the bassist and first guitarist at the front, the
- * second guitarist further out, the drummer on the riser behind them.
+ * Where each member stands, in world units: the first guitarist and the bassist on the left,
+ * the second guitarist on the right, and the drummer behind, in the gap between them so the
+ * kit is never hidden.
  */
 export const BAND_POSITIONS: Record<BandMember, CoordinateTuple> = {
-  guitar1: [-3.2, 0, 0.6],
-  bass: [0, 0, 0.8],
-  guitar2: [3.2, 0, 0.6],
-  drums: [0, 0, -3]
+  guitar1: [-4.6, 0, 0.4],
+  bass: [-2.1, 0, 1],
+  guitar2: [4.2, 0, 0.6],
+  drums: [1.1, 0, -2.4]
 }
 /** Each guitarist's guitar body colour; the bass keeps its gloss black. */
 export const GUITAR_BODY_COLORS: Record<'guitar1' | 'guitar2', number> = {
@@ -625,22 +626,22 @@ export const DRUM_KIT: Record<
     cymbal: boolean
   }
 > = {
-  snare: { position: [0.03, 0.36, 0.2], radius: 0.055, tilt: 0.15, hand: 'Right', cymbal: false },
-  hihat: { position: [0.17, 0.42, 0.18], radius: 0.055, tilt: 0.05, hand: 'Left', cymbal: true },
-  highTom: { position: [0.07, 0.45, 0.31], radius: 0.045, tilt: 0.5, hand: 'Left', cymbal: false },
-  lowTom: { position: [-0.08, 0.45, 0.31], radius: 0.05, tilt: 0.5, hand: 'Right', cymbal: false },
+  snare: { position: [0.03, 0.45, 0.27], radius: 0.055, tilt: 0.15, hand: 'Right', cymbal: false },
+  hihat: { position: [0.18, 0.51, 0.24], radius: 0.055, tilt: 0.05, hand: 'Left', cymbal: true },
+  highTom: { position: [0.07, 0.54, 0.37], radius: 0.045, tilt: 0.5, hand: 'Left', cymbal: false },
+  lowTom: { position: [-0.08, 0.54, 0.37], radius: 0.05, tilt: 0.5, hand: 'Right', cymbal: false },
   floorTom: {
-    position: [-0.2, 0.33, 0.18],
+    position: [-0.23, 0.37, 0.22],
     radius: 0.065,
     tilt: 0.05,
     hand: 'Right',
     cymbal: false
   },
-  crash: { position: [0.22, 0.58, 0.3], radius: 0.075, tilt: 0.35, hand: 'Left', cymbal: true },
-  ride: { position: [-0.27, 0.52, 0.28], radius: 0.085, tilt: 0.3, hand: 'Right', cymbal: true }
+  crash: { position: [0.23, 0.66, 0.34], radius: 0.075, tilt: 0.35, hand: 'Left', cymbal: true },
+  ride: { position: [-0.28, 0.6, 0.32], radius: 0.085, tilt: 0.3, hand: 'Right', cymbal: true }
 }
 /** The kick drum: its centre, radius and depth, in character heights from the drummer's feet. */
-export const KICK_DRUM = { position: [0, 0.12, 0.42] as CoordinateTuple, radius: 0.12, depth: 0.14 }
+export const KICK_DRUM = { position: [0, 0.12, 0.46] as CoordinateTuple, radius: 0.12, depth: 0.14 }
 /** The stool's seat radius and thickness, in character heights; its height fits the seated drummer. */
 export const DRUM_STOOL = { radius: 0.07, thickness: 0.025 }
 /** A drum shell's depth, in character heights. */
