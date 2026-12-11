@@ -66,6 +66,15 @@ whole hand spans the four frets it would really cover. Open strings need no fing
 The plucking hand alternates index and middle, one note each. The plucking fingertip sweeps
 across its string at the start of the note and comes to rest past it, toward the thumb.
 
+## Fingers that read
+
+Every fretting fingertip rests on the strings, as a bassist's do to mute them, and the one
+pressing a note comes down onto it from a clear lift at the start of the note and lifts again at
+its end, so the fretting reads from across the stage. The plucking fingers each keep their own
+lane along the string, the index toward the neck: aiming both at the same spot on different
+strings made them cross. And only a fast note brings in the middle finger; slow notes are all
+plucked with the index, which is what a bassist actually does.
+
 ## Solving from the fingertip
 
 Two bone inverse kinematics only rotates the shoulder and elbow to put a wrist somewhere. A
@@ -106,10 +115,14 @@ shoulders then moved while the bass stayed put, and the arms stretched and twist
 every frame with the rig package's two bone inverse kinematics, which only rotates the shoulder
 and elbow, against targets expressed in the bass's own space. Because the targets move with
 the bass, the head nod and upper spine sway never pull the hands off the strings. Both follow the whole mix
-rather than a fixed beat loop. Every sound that starts kicks a damped spring, the kick hardest
-and everything else lightly, and the spring swings the head down and lets it settle, so the nod
-is smooth rather than snapped. Hits that come close together each get a shorter swing, since
-there is no time for a full one.
+rather than a fixed beat loop, through a chain of smooth stages so the head never snaps. Every
+sound that starts pushes, the kick hardest and everything else lightly; the push ramps in and
+fades; a critically damped spring follows it; and the spring's swing is measured around its own
+slow average and scaled by its recent peak. That last step is what makes a busy song and a
+sparse one both nod fully, while a steady wash of hi hats only lifts the average and barely
+moves the head. The first version kicked the spring's velocity on every hit, which is smooth in
+position but changes speed in a single frame, and that read as a jerk; the test now holds the
+nod's change of speed per frame under what a smooth full swing of its own needs.
 
 Two things made the first spring barely move. Strudel reports its haps on its own frame, which
 can land after ours, so a kick checked against our last frame was often already behind it and

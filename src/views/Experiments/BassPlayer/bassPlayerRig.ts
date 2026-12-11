@@ -20,7 +20,9 @@ import {
   FRET_CURL_DIRECTION,
   FRET_HAND_POSE,
   FRET_HAND_SPEED,
-  FRET_HOVER_LIFT,
+  FRET_FINGER_SPEED,
+  FRET_PRESS_LIFT,
+  FRET_REST_LIFT,
   FRET_KNUCKLE_OFFSET,
   FRET_WRIST_OFFSET,
   HAND_DIRECTION_BONE,
@@ -29,13 +31,11 @@ import {
   LEFT_ELBOW_POLE,
   LEFT_HAND_BONE,
   NECK_BONE,
-  NOD_DAMPING_RATIO,
-  NOD_FREQUENCY,
-  NOD_FULL_SWING_SECONDS,
-  NOD_MAX_STEP,
   OPEN_STRING_NOTES,
   PLUCK_DEPTH,
   PLUCK_FINGERS,
+  PLUCK_FINGER_LANES,
+  PLUCK_HOVER_LIFT,
   PLUCK_HAND_DIRECTION,
   PLUCK_HAND_POSE,
   PLUCK_CURL_DIRECTION,
@@ -48,6 +48,8 @@ import {
   WRIST_OFFSET_LIMIT
 } from './config'
 import { fingeringForNotes } from './fretboard'
+import { createHeadNod } from './headNod'
+import { choosePluckSlot, fretPressLift } from './plucking'
 import { buildStrap } from './strap'
 import type { BassModel, Fingering, FrettingFinger, SoundingBassNote } from './types'
 
@@ -59,22 +61,6 @@ const HAND_DIGITS: HandDigit[] = [...FINGER_NAMES, 'Thumb']
 /** The thumb sits behind the middle finger, one fret above the anchor. */
 const THUMB_FRET_SLOT = 1
 const FINGER_TIP_JOINT = 4
-const NOD_ANGULAR_FREQUENCY = 2 * Math.PI * NOD_FREQUENCY
-const NOD_STIFFNESS = NOD_ANGULAR_FREQUENCY ** 2
-const NOD_DAMPING = 2 * NOD_DAMPING_RATIO * NOD_ANGULAR_FREQUENCY
-/**
- * How far a damped spring swings for each unit of velocity it is kicked with, so an accent of 1
- * peaks at a full nod whatever the frequency and damping.
- */
-const NOD_PEAK_PER_VELOCITY = (() => {
-  const dampedShare = Math.sqrt(1 - NOD_DAMPING_RATIO ** 2)
-  const peakPhase = Math.atan(dampedShare / NOD_DAMPING_RATIO)
-  return (
-    (Math.exp((-NOD_DAMPING_RATIO * peakPhase) / dampedShare) * Math.sin(peakPhase)) /
-    (NOD_ANGULAR_FREQUENCY * dampedShare)
-  )
-})()
-const NOD_LIMIT = 1.2
 const FINGER_LAST_JOINT = 3
 
 const findBone = (model: THREE.Object3D, name: string): THREE.Bone => {
@@ -335,6 +321,7 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
     finger,
     point: new THREE.Vector3()
   }))
+  const fretGoals = FINGER_NAMES.map(() => new THREE.Vector3())
   const thumbTarget: FingerTarget = { finger: 'Thumb', point: new THREE.Vector3() }
   const fretLead: FingerTarget = { finger: 'Index', point: new THREE.Vector3() }
   const fretLeadGoal = new THREE.Vector3()
@@ -346,33 +333,20 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
 
   let fingering: Fingering = { anchorFret: 1, positions: [], presses: [] }
   let pluckedString = 0
-  let strokeCount = 0
+  let pluckingSlot = 0
+  let secondsSinceOnset = Number.POSITIVE_INFINITY
   let previousProgress = 1
-  let nod = 0
-  let nodVelocity = 0
-  let secondsSinceAccent = NOD_FULL_SWING_SECONDS
+  const headNod = createHeadNod()
 
   bass.fretPoint({ stringIndex: 0, fret: fingering.anchorFret }, fretLead.point)
 
   /**
-   * The mix's accent kicks a damped spring, which swings the head down and lets it settle back:
-   * a smooth, harmonic nod, strongest on the kick and shorter when the hits come close together.
+   * Nods the head and sways the upper spine with the mix, through the smooth, normalized follower.
    * @param accent - How hard the mix hit since the last frame, from 0 to 1
    * @param delta - Seconds since the last frame
    */
   const nodToAudio = (accent: number, delta: number): void => {
-    secondsSinceAccent += delta
-    if (accent > 0) {
-      nodVelocity +=
-        (accent * Math.min(1, secondsSinceAccent / NOD_FULL_SWING_SECONDS)) / NOD_PEAK_PER_VELOCITY
-      secondsSinceAccent = 0
-    }
-    const steps = Math.ceil(delta / NOD_MAX_STEP)
-    Array.from({ length: steps }).forEach(() => {
-      const step = delta / steps
-      nodVelocity += (-NOD_STIFFNESS * nod - NOD_DAMPING * nodVelocity) * step
-      nod = Math.min(NOD_LIMIT, Math.max(-NOD_LIMIT, nod + nodVelocity * step))
-    })
+    const nod = headNod.step(accent, delta)
     neck.quaternion.copy(neckRest).multiply(beatTurn.setFromAxisAngle(X_AXIS, HEAD_NOD_ANGLE * nod))
     spine.quaternion
       .copy(spineRest)
@@ -380,33 +354,41 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
   }
 
   /**
-   * One finger per fret: each finger either presses its note or hovers over its own fret on the
-   * lead string, so the whole hand spans the four frets above the anchor.
-   * @param leadStringIndex - The string the lead finger plays, which idle fingers hover over
+   * One finger per fret: each finger either presses its note or rests lightly on the lead string
+   * at its own fret, so the whole hand spans the four frets above the anchor with every fingertip
+   * on the strings. The pressing finger comes down from a lift at the start of its note and
+   * lifts at the end; every fingertip eases toward its spot rather than jumping.
+   * @param leadStringIndex - The string the lead finger plays, which idle fingers rest on
+   * @param note - The lowest bass note sounding, if any
+   * @param delta - Seconds since the last frame
    */
-  const placeFretFingers = (leadStringIndex: number): void => {
+  const placeFretFingers = (
+    leadStringIndex: number,
+    note: SoundingBassNote | undefined,
+    delta: number
+  ): void => {
+    const pressLift = note ? FRET_PRESS_LIFT * fretPressLift(note.progress) : FRET_PRESS_LIFT
+    const ease = 1 - Math.exp(-FRET_FINGER_SPEED * delta)
     fretTargets.forEach((target, slot) => {
+      const goal = fretGoals[slot]
       const press = fingering.presses.find(({ finger }) => finger === target.finger)
       if (press) {
-        bass.fretPoint(press, target.point)
-        return
+        bass.fretPoint(press, goal)
+        goal.setZ(goal.z + pressLift)
+      } else {
+        bass.fretPoint({ stringIndex: leadStringIndex, fret: fingering.anchorFret + slot }, goal)
+        goal.setZ(goal.z + FRET_REST_LIFT)
       }
-      bass.fretPoint(
-        { stringIndex: leadStringIndex, fret: fingering.anchorFret + slot },
-        target.point
-      )
-      target.point.setZ(target.point.z + FRET_HOVER_LIFT)
+      target.point.lerp(goal, ease)
     })
   }
 
-  const playFrets = (delta: number): void => {
+  const playFrets = (note: SoundingBassNote | undefined, delta: number): void => {
     const [leadPress] = fingering.presses
     const leadStringIndex = leadPress?.stringIndex ?? pluckedString
-    placeFretFingers(leadStringIndex)
+    placeFretFingers(leadStringIndex, note, delta)
     fretLead.finger = leadPress?.finger ?? 'Index'
-    fretLeadGoal.copy(
-      fretTargets.find(({ finger }) => finger === fretLead.finger)?.point ?? fretLeadGoal
-    )
+    fretLeadGoal.copy(fretGoals[FINGER_NAMES.indexOf(fretLead.finger)] ?? fretLeadGoal)
     fretLead.point.lerp(fretLeadGoal, 1 - Math.exp(-FRET_HAND_SPEED * delta))
     bass.thumbPoint(fingering.anchorFret + THUMB_FRET_SLOT, thumbTarget.point)
     fretHand.place(fretLead, [
@@ -417,21 +399,26 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
 
   /**
    * The plucking finger sweeps across its string and comes to rest past it, toward the thumb;
-   * the other hovers ready over the next string.
+   * the other hovers over the same string in its own lane, so the two never cross. Slow notes
+   * are all played with the index; the middle only alternates in on fast ones.
    * @param note - The lowest bass note sounding, if any
    * @param isOnset - Whether that note started this frame, which starts a new stroke
+   * @param delta - Seconds since the last frame
    */
-  const playPluck = (note: SoundingBassNote | undefined, isOnset: boolean): void => {
-    if (isOnset) strokeCount += 1
-    const pluckingSlot = strokeCount % PLUCK_FINGERS.length
+  const playPluck = (note: SoundingBassNote | undefined, isOnset: boolean, delta: number): void => {
+    secondsSinceOnset += delta
+    if (isOnset) {
+      pluckingSlot = choosePluckSlot(pluckingSlot, secondsSinceOnset)
+      secondsSinceOnset = 0
+    }
     pluckTargets.forEach((target, slot) => {
+      bass.pluckPoint(pluckedString, target.point)
+      target.point.x += PLUCK_FINGER_LANES[slot] ?? 0
       if (slot === pluckingSlot) {
-        bass.pluckPoint(pluckedString, target.point)
         target.point.y += PLUCK_DEPTH * (note ? pluckSweep(note.progress) : 1)
         return
       }
-      bass.pluckPoint(Math.min(pluckedString + 1, bass.strings.length - 1), target.point)
-      target.point.z += FRET_HOVER_LIFT
+      target.point.z += PLUCK_HOVER_LIFT
     })
     pluckHand.place(pluckTargets[pluckingSlot], pluckTargets)
   }
@@ -457,8 +444,8 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
       )
     )
     model.updateMatrixWorld(true)
-    playFrets(delta)
-    playPluck(note, isOnset)
+    playFrets(note, delta)
+    playPluck(note, isOnset, delta)
   }
 
   return { update }

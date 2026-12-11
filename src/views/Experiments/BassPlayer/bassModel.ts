@@ -10,7 +10,7 @@ import {
   BASS_HEADSTOCK_OUTLINE,
   BASS_INLAY_FRETS,
   BASS_KNOB_COUNT,
-  BASS_NECK_FINISH,
+  BASS_WOOD_FINISH,
   BASS_TUNER_X,
   BASS_TUNER_Y,
   FRET_PRESS_POSITION,
@@ -284,7 +284,7 @@ export const buildBassModel = (): BassModel => {
   const group = new THREE.Group()
   group.name = 'bass'
   const chrome = new THREE.MeshStandardMaterial({ color: BASS_COLORS.chrome, ...BASS_CHROME })
-  const neckFinish = lacquer(BASS_COLORS.neck, BASS_NECK_FINISH)
+  const neckFinish = lacquer(BASS_COLORS.neck, BASS_WOOD_FINISH)
   const pickupMaterial = matte(BASS_COLORS.pickup)
   const neckLength = nutX - neckStart
   const pickup = (x: number): THREE.Mesh =>
@@ -310,7 +310,7 @@ export const buildBassModel = (): BassModel => {
     boxAt(
       [neckLength, neckWidth, fretboardThickness],
       [neckStart + neckLength / 2, 0, frontZ + fretboardThickness / 2],
-      lacquer(BASS_COLORS.fretboard, BASS_NECK_FINISH)
+      lacquer(BASS_COLORS.fretboard, BASS_WOOD_FINISH)
     ),
     slabFromOutline(
       BASS_HEADSTOCK_OUTLINE.map(([x, y]) => [nutX + x, y]),
@@ -323,7 +323,7 @@ export const buildBassModel = (): BassModel => {
     boxAt(
       [BRIDGE_LENGTH, neckWidth * BRIDGE_WIDTH_TO_NECK, stringHeight],
       [bridgeX - BRIDGE_LENGTH / 2, 0, frontZ + stringHeight / 2],
-      chrome
+      neckFinish
     ),
     buildControlPlate(chrome),
     buildFrets(chrome),

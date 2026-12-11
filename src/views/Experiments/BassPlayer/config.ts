@@ -86,12 +86,12 @@ export const BASS_DIMENSIONS = {
   neckStart: 0.12,
   nutX: 0.84,
   bridgeX: -0.12,
-  neckWidth: 0.05,
-  neckThickness: 0.03,
+  neckWidth: 0.042,
+  neckThickness: 0.022,
   fretboardThickness: 0.006,
   headstockLength: 0.16,
   headstockWidth: 0.07,
-  stringSpacing: 0.011,
+  stringSpacing: 0.0092,
   stringRadius: 0.0012,
   stringHeight: 0.006,
   fretCount: 20,
@@ -137,15 +137,15 @@ export const BASS_BODY_OUTLINE: [number, number][] = [
 
 /** The headstock, from the nut, flaring to the bass side where the four tuners sit in a row. */
 export const BASS_HEADSTOCK_OUTLINE: [number, number][] = [
-  [0, -0.025],
-  [0.06, -0.03],
+  [0, -0.021],
+  [0.06, -0.027],
   [0.13, -0.022],
   [0.16, 0.0],
   [0.155, 0.04],
   [0.12, 0.05],
   [0.05, 0.05],
-  [0.015, 0.035],
-  [0, 0.025]
+  [0.015, 0.032],
+  [0, 0.021]
 ]
 export const BASS_TUNER_Y = 0.036
 export const BASS_TUNER_X = [0.035, 0.065, 0.095, 0.125]
@@ -155,14 +155,28 @@ export const BASS_INLAY_FRETS = [3, 5, 7, 9, 12, 15, 17, 19]
 export const BASS_CONTROL_PLATE = { x: -0.14, y: -0.105, length: 0.11, width: 0.028, turn: -0.35 }
 export const BASS_KNOB_COUNT = 3
 
-/** A clearcoated polyester finish for the body and neck, and polished chrome for the hardware. */
-export const BASS_FINISH = { roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.05 }
-export const BASS_NECK_FINISH = { roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.15 }
+/**
+ * A mirror gloss black body: a smooth base under a clearcoat keeps reflections crisp, where a
+ * rough base blurs the bright room across the whole body and reads as grey. The neck, headstock
+ * and bridge are lacquered wood, glossy too. Chrome for the metal hardware.
+ */
+export const BASS_FINISH = {
+  roughness: 0.08,
+  clearcoat: 1,
+  clearcoatRoughness: 0.02,
+  envMapIntensity: 0.7
+}
+export const BASS_WOOD_FINISH = {
+  roughness: 0.3,
+  clearcoat: 1,
+  clearcoatRoughness: 0.06,
+  envMapIntensity: 0.6
+}
 export const BASS_CHROME = { metalness: 1, roughness: 0.18 }
 
 export const BASS_COLORS = {
-  body: 0x141218,
-  neck: 0xe9d2a6,
+  body: 0x060608,
+  neck: 0xc98a4b,
   fretboard: 0x4a3528,
   fret: 0xd8d4cc,
   inlay: 0xf1ece0,
@@ -250,14 +264,31 @@ export const HAND_DIRECTION_BONE_FINGER = 'Middle'
 export const FRET_PRESS_POSITION = 0.75
 /** How far behind the neck the fretting thumb rests, in the bass's unit. */
 export const THUMB_BEHIND_NECK = 0.008
-/** How far an idle fretting fingertip hovers off the board, in the bass's unit. */
-export const FRET_HOVER_LIFT = 0.015
+/**
+ * Idle fretting fingertips rest on the strings, just touching, as a bassist's do to mute them.
+ * The pressing fingertip comes down onto its note from a clear lift at the start of the note
+ * and lifts again at its end, over these fractions of the note, so the fretting reads plainly.
+ */
+export const FRET_REST_LIFT = 0.002
+export const FRET_PRESS_LIFT = 0.02
+export const FRET_PRESS_IN_FRACTION = 0.25
+export const FRET_RELEASE_FRACTION = 0.15
+/** How quickly each fretting fingertip moves to its new spot, per second. */
+export const FRET_FINGER_SPEED = 30
+/** How far the idle plucking fingertip hovers over its string, in the bass's unit. */
+export const PLUCK_HOVER_LIFT = 0.012
 /** How far the plucking fingertip sweeps across its string, either side, in the bass's unit. */
 export const PLUCK_DEPTH = 0.012
 /** How much of a note the pluck stroke takes before the finger rests on the next string. */
 export const PLUCK_STROKE_FRACTION = 0.35
-/** Bassists alternate two fingers, one note each. */
+/**
+ * The plucking fingers, index first. Each keeps its own lane along the string, the index toward
+ * the neck, so they never cross; the middle only joins in, alternating, when a note follows the
+ * last faster than this, in seconds, and slow notes are all played with the index.
+ */
 export const PLUCK_FINGERS = ['Index', 'Middle'] as const
+export const PLUCK_FINGER_LANES = [0.011, -0.011]
+export const PLUCK_ALTERNATE_SECONDS = 0.3
 /** How quickly the fretting hand slides to a new fret, per second. */
 export const FRET_HAND_SPEED = 14
 
@@ -276,25 +307,30 @@ export const RIGHT_HAND_BONE = 'mixamorigRightHand'
 export const NECK_BONE = 'mixamorigNeck'
 export const SPINE_BONE = 'mixamorigSpine1'
 
-/** Head nod and body sway at the peak of a full accent, in radians. */
-export const HEAD_NOD_ANGLE = 0.16
-export const SPINE_SWAY_ANGLE = 0.04
+/** Head nod and body sway at a full swing either way, in radians. */
+export const HEAD_NOD_ANGLE = 0.26
+export const SPINE_SWAY_ANGLE = 0.05
 /** How hard each sound in the mix pushes the nod: the kick leads, everything else nudges. */
 export const KICK_ACCENT = 1
 export const OTHER_ACCENT = 0.35
-/**
- * Seconds between two accents that leave time for a full nod; hits closer together each get a
- * shorter one, so a busy groove bobs lightly instead of jerking.
- */
-export const NOD_FULL_SWING_SECONDS = 0.3
 /** A sound that started longer ago than this, in cycles, is too late to nod to. */
 export const ACCENT_LATE_WINDOW_CYCLES = 0.05
 /**
- * The nod is a damped spring the accents push, so the head swings and settles smoothly rather
- * than snapping: its natural frequency in hertz and its damping ratio (below 1 swings a little).
+ * The nod is a chain of smooth stages, so the head never snaps. Each hit pushes, the push ramps
+ * in over the attack and fades at the release speed, and a critically damped spring at the nod
+ * frequency follows it. The spring's swing is then measured around its own slow average and
+ * scaled by its recent peak, so a sparse and a busy song both swing fully, while a steady wash of
+ * hi hats raises the average and barely moves the head.
  */
-export const NOD_FREQUENCY = 2.2
-export const NOD_DAMPING_RATIO = 0.75
+export const NOD_ATTACK_SECONDS = 0.09
+export const NOD_RELEASE_SPEED = 8
+export const NOD_FREQUENCY = 2
+export const NOD_CENTER_SECONDS = 1.2
+export const NOD_LEVEL_DECAY_SECONDS = 2.5
+/** How quickly the measured peak rises to a bigger swing, in seconds; never instantly, so it never jolts. */
+export const NOD_LEVEL_RISE_SECONDS = 0.25
+/** The smallest swing ever scaled up to full, so near silence is not blown up into nodding. */
+export const NOD_LEVEL_FLOOR = 0.12
 /** The longest time step the spring takes at once, in seconds, so a slow frame cannot fling it. */
 export const NOD_MAX_STEP = 1 / 30
 
