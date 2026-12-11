@@ -15,16 +15,46 @@ export const SETUP_CONFIG: SetupConfig = {
   ground: { size: 60, color: 0x4a4458, position: [0, 0, 0] },
   sky: false,
   lights: {
-    ambient: { color: 0xe8e0f4, intensity: 1.6 },
+    ambient: { color: 0xe8e0f4, intensity: 1.3 },
+    environment: { intensity: 0.5 },
     directional: {
       color: 0xffe9d6,
       intensity: 2,
       position: [5, 12, 9],
       castShadow: true,
-      shadow: { radius: 3, bias: -0.0004 }
+      // A tight shadow frustum round the player, so the whole 4096 map covers a few units.
+      shadow: {
+        mapSize: { width: 4096, height: 4096 },
+        camera: { near: 5, far: 30, left: -4, right: 4, top: 8, bottom: -2 },
+        radius: 4,
+        bias: -0.0002
+      }
     }
   }
 }
+
+/** The stage fades into the dark backdrop: fog in the background colour, from near to far. */
+export const STAGE_FADE = { color: 0x2b2838, near: 11, far: 26 }
+
+/**
+ * A truss of stage lamps behind the player, each with a soft beam falling toward the stage, in
+ * pastel gels. Positions are in world units; the beams aim at the floor in front of them.
+ */
+export const STAGE_LAMPS = {
+  y: 9,
+  z: -7,
+  xs: [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5],
+  colors: [0xf4b8c8, 0xb8d4f4, 0xf6e2a8, 0xc4b8f4, 0xa8e6d0, 0xf4c8a8],
+  housingRadius: 0.4,
+  housingLength: 0.6,
+  beamLength: 9,
+  beamRadius: 2.4,
+  beamOpacity: 0.06,
+  beamTilt: 0.35,
+  lightIntensity: 25,
+  lightDistance: 18
+}
+export const STAGE_TRUSS_COLOR = 0x3a3646
 
 /**
  * The rock, funk and jazz songs of `@webgamekit/strudel-editor`, each with the sound its bass line plays on:
@@ -51,9 +81,8 @@ export const BASS_LENGTH_TO_HEIGHT = 0.5
  * with the strings facing +Z. Every size below is in that unit.
  */
 export const BASS_DIMENSIONS = {
-  bodyLength: 0.4,
-  bodyWidth: 0.3,
-  bodyThickness: 0.05,
+  bodyThickness: 0.045,
+  bodyBevel: 0.008,
   neckStart: 0.12,
   nutX: 0.84,
   bridgeX: -0.12,
@@ -67,22 +96,84 @@ export const BASS_DIMENSIONS = {
   stringHeight: 0.006,
   fretCount: 20,
   fretWidth: 0.003,
-  pickupX: 0.01,
-  pickupLength: 0.035
+  neckPickupX: 0.035,
+  bridgePickupX: -0.07,
+  pickupLength: 0.018,
+  pluckX: -0.015,
+  inlayRadius: 0.0035,
+  tunerRadius: 0.006,
+  tunerKeyLength: 0.022
 }
 
+/**
+ * The offset waist body of a classic four string jazz bass, as (x, y) points round its outline in
+ * the bass's unit: the bass side horn (+y, the low E side) reaches further up the neck than the
+ * treble horn, and the waist is set off center. The outline is smoothed through these points.
+ */
+export const BASS_BODY_OUTLINE: [number, number][] = [
+  [-0.25, 0.0],
+  [-0.235, -0.1],
+  [-0.17, -0.155],
+  [-0.08, -0.155],
+  [-0.02, -0.12],
+  [0.04, -0.105],
+  [0.11, -0.125],
+  [0.16, -0.11],
+  [0.165, -0.08],
+  [0.135, -0.055],
+  [0.1, -0.03],
+  [0.1, 0.03],
+  [0.15, 0.05],
+  [0.2, 0.075],
+  [0.245, 0.1],
+  [0.235, 0.13],
+  [0.17, 0.13],
+  [0.08, 0.105],
+  [0.01, 0.12],
+  [-0.08, 0.155],
+  [-0.17, 0.15],
+  [-0.235, 0.1]
+]
+
+/** The headstock, from the nut, flaring to the bass side where the four tuners sit in a row. */
+export const BASS_HEADSTOCK_OUTLINE: [number, number][] = [
+  [0, -0.025],
+  [0.06, -0.03],
+  [0.13, -0.022],
+  [0.16, 0.0],
+  [0.155, 0.04],
+  [0.12, 0.05],
+  [0.05, 0.05],
+  [0.015, 0.035],
+  [0, 0.025]
+]
+export const BASS_TUNER_Y = 0.036
+export const BASS_TUNER_X = [0.035, 0.065, 0.095, 0.125]
+/** Frets with a dot inlay; the twelfth gets two. */
+export const BASS_INLAY_FRETS = [3, 5, 7, 9, 12, 15, 17, 19]
+/** The jazz bass control plate on the treble side: centre, length, width and turn, in the bass's unit. */
+export const BASS_CONTROL_PLATE = { x: -0.14, y: -0.105, length: 0.11, width: 0.028, turn: -0.35 }
+export const BASS_KNOB_COUNT = 3
+
+/** A clearcoated polyester finish for the body and neck, and polished chrome for the hardware. */
+export const BASS_FINISH = { roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.05 }
+export const BASS_NECK_FINISH = { roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.15 }
+export const BASS_CHROME = { metalness: 1, roughness: 0.18 }
+
 export const BASS_COLORS = {
-  body: 0xc98a9a,
-  neck: 0xe3c9a0,
-  fretboard: 0x5a4636,
+  body: 0x141218,
+  neck: 0xe9d2a6,
+  fretboard: 0x4a3528,
   fret: 0xd8d4cc,
-  hardware: 0x34303c,
+  inlay: 0xf1ece0,
+  chrome: 0xdfe2ea,
+  pickup: 0x2a2630,
   string: 0xd8d4cc,
   activeString: 0xfff1b8
 }
 
 /** Where the bass hangs on the body, in the spine bone's world frame at rest, in character heights. */
-export const BASS_HOLD_OFFSET: CoordinateTuple = [-0.12, -0.1, 0.075]
+export const BASS_HOLD_OFFSET: CoordinateTuple = [-0.12, -0.135, 0.075]
 /** The neck rises toward the left hand, and swings forward so the arm can reach the nut, in radians. */
 export const BASS_NECK_TILT = 0.45
 export const BASS_NECK_YAW = -0.15
@@ -91,6 +182,35 @@ export const BASS_NECK_YAW = -0.15
  * the body on the beat and the arms never stretch to keep up with it.
  */
 export const BASS_HOLD_BONE = 'mixamorigSpine2'
+
+/**
+ * The strap runs from the button on the bass side horn, over the left shoulder and across the
+ * back, round the right hip to the end pin. Buttons are in the bass's unit. Each body waypoint
+ * is a bone and a direction out from it, in character heights: the strap is laid where a ray
+ * along that direction meets the skin, so it rests on the shoulder and back of any character.
+ */
+export const STRAP_HORN_BUTTON: CoordinateTuple = [0.24, 0.115, -0.01]
+export const STRAP_END_PIN: CoordinateTuple = [-0.258, 0, 0]
+export const STRAP_WAYPOINTS: { bone: string; offset: CoordinateTuple }[] = [
+  { bone: 'mixamorigSpine2', offset: [0.04, 0.01, 0.1] },
+  { bone: 'mixamorigLeftArm', offset: [-0.012, 0.03, 0.05] },
+  { bone: 'mixamorigLeftArm', offset: [-0.012, 0.05, 0] },
+  { bone: 'mixamorigLeftArm', offset: [-0.012, 0.03, -0.055] },
+  { bone: 'mixamorigSpine2', offset: [0, 0, -0.07] },
+  { bone: 'mixamorigSpine', offset: [-0.08, 0, -0.065] },
+  { bone: 'mixamorigSpine', offset: [-0.13, 0, -0.01] }
+]
+/** The strap's width, in character heights, and its leather. */
+export const STRAP_WIDTH = 0.03
+export const STRAP_COLOR = 0x2a2226
+/** How far the strap floats off the skin, and how far out each skin ray starts, in character heights. */
+export const STRAP_SKIN_GAP = 0.006
+export const STRAP_RAY_START = 0.4
+/**
+ * The furthest the body's surface can be from its bone, in character heights. Hair is part of the
+ * same mesh and stands further out, so a surface beyond this is passed through, not rested on.
+ */
+export const STRAP_SKIN_REACH = 0.1
 
 /**
  * First guesses for where each wrist sits relative to the fingertip that plays, in the bass's
@@ -144,6 +264,12 @@ export const FRET_HAND_SPEED = 14
 /** Elbow hints, in character heights from the character's own position. */
 export const LEFT_ELBOW_POLE: CoordinateTuple = [0.35, 0.55, -0.25]
 export const RIGHT_ELBOW_POLE: CoordinateTuple = [-0.35, 0.55, -0.1]
+
+/**
+ * The character's fingers read long against the bass's neck, so every finger joint is pulled this
+ * much closer to the one before it. Moving joints shortens the skinned finger without thinning it.
+ */
+export const FINGER_LENGTH_SCALE = 0.85
 
 export const LEFT_HAND_BONE = 'mixamorigLeftHand'
 export const RIGHT_HAND_BONE = 'mixamorigRightHand'

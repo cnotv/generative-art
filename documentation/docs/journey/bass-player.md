@@ -18,8 +18,12 @@ and solves the character's arms to reach it.
 
 ## The instrument is built, not downloaded
 
-The bass is a handful of primitives: an extruded body outline, a neck, a fretboard, a
-headstock with pegs, a pickup, a bridge and four strings. Building it in code avoids a third
+The bass is a handful of primitives shaped like a classic offset waist jazz bass: a body cut from
+a smoothed outline with rounded edges, a neck and fretboard with dot inlays, a flared headstock
+with four tuners in a row, two single coil pickups, a chrome bridge and control plate, and four
+strings. The body is gloss black under a clearcoat, the neck lacquered maple, and the hardware
+polished chrome; they only shine because the scene has an environment map to reflect, and
+without one a clearcoat looks like plain paint. Building it in code avoids a third
 party asset licence, and more usefully it means the instrument knows its own geometry. The
 frets sit where equal temperament puts them, each one shortening the string by a twelfth root of
 two, so the same function that draws a fret also tells the fretting hand where to go. The model
@@ -124,3 +128,26 @@ until the arm reached the first frets at about seven eighths of its length.
 | Front                                                                                    | Side                                                                                                       |
 | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | ![The character fretting the bass, neck rising to her left](/img/bass-player/front.webp) | ![From her right, the bass hangs flat in front of the belly, both elbows bent](/img/bass-player/side.webp) |
+
+## A strap that rests on the body
+
+The strap runs from the button on the bass side horn, across the chest, over the left shoulder
+and down the back to the end pin, and hangs from the same chest bone as the bass. Its waypoints
+are not guessed offsets: each is a ray cast from outside the body toward a bone, and the strap
+rests just outside where the ray meets the body. The character's hair is part of the same mesh,
+so the first surface a ray meets on the way to the shoulder can be a hair bun or a lock; taking
+the innermost surface instead slid the strap under the shirt. The rule that works is the first
+surface close enough to the bone to be the body. The band is built flat, its width square to
+both its path and the direction out from the chest, so it wraps the shoulder rather than
+standing on edge the way a band swept along the path's own frames does.
+
+![From behind: the strap lies over the left shoulder and runs down the back to the end pin](/img/bass-player/strap-back.webp)
+
+## Stage
+
+A truss of pastel stage lamps hangs behind the player, each with a soft additive beam, and every
+other lamp carries a real point light so the beams colour the floor without lighting the scene
+six times over. Fog in the backdrop colour fades the floor and the far lamps into the dark. The
+directional light's shadow frustum is drawn tight round the player: the scene default spans
+hundreds of units, which spreads a four thousand texel shadow map so thin that a character a few
+units tall gets a blurred smudge.

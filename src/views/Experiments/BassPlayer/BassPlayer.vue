@@ -14,18 +14,21 @@ import LoadingOverlay from '@/components/LoadingOverlay.vue'
 import { buildBassModel } from './bassModel'
 import { createBassPlayerRig } from './bassPlayerRig'
 import { readAudioAccent, readSoundingBassNotes } from './fretboard'
+import { buildStageLamps } from './stageLamps'
 import {
   BASS_SONGS,
   CHARACTER_MODEL_PATH,
   CHARACTER_SCALE,
   DEFAULT_SONG_ID,
   SETUP_CONFIG,
+  STAGE_FADE,
   VIEW_TARGET
 } from './config'
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 const route = useRoute()
 const store = useSceneViewStore()
+const stageLamps = buildStageLamps()
 
 const loadingVisible = ref(true)
 const loadingStage = ref('Loading…')
@@ -111,6 +114,8 @@ onMounted(async () => {
     viewPanels: { showConfig: true },
     onProgress: handleProgress,
     defineSetup: async ({ scene, world, getDelta, animate }) => {
+      scene.fog = new THREE.Fog(STAGE_FADE.color, STAGE_FADE.near, STAGE_FADE.far)
+      scene.add(stageLamps.group)
       const character = await getModel(scene, world, CHARACTER_MODEL_PATH, {
         name: 'bass-player',
         position: [0, 0, 0],
@@ -151,6 +156,7 @@ onMounted(async () => {
 onUnmounted(() => {
   void stop()
   store.cleanup()
+  stageLamps.dispose()
   unregisterViewConfig(route.name as string)
 })
 </script>

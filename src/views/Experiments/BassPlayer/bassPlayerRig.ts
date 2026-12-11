@@ -15,6 +15,7 @@ import {
   BASS_NECK_TILT,
   BASS_NECK_YAW,
   FINGERTIP_SOLVE_ROUNDS,
+  FINGER_LENGTH_SCALE,
   FRET_HAND_DIRECTION,
   FRET_CURL_DIRECTION,
   FRET_HAND_POSE,
@@ -47,6 +48,7 @@ import {
   WRIST_OFFSET_LIMIT
 } from './config'
 import { fingeringForNotes } from './fretboard'
+import { buildStrap } from './strap'
 import type { BassModel, Fingering, FrettingFinger, SoundingBassNote } from './types'
 
 const X_AXIS = new THREE.Vector3(1, 0, 0)
@@ -104,8 +106,28 @@ const findFinger = (model: THREE.Object3D, side: HandSide, finger: HandDigit): F
   }
 }
 
+const FINGER_JOINTS_PAST_KNUCKLE = [2, 3, 4]
+
 /**
- * Hangs the bass on the character's spine, sized to the character, so it follows the body.
+ * Pulls every finger and thumb joint past the knuckle closer to the one before it, so the skinned
+ * fingers come out shorter but no thinner.
+ * @param model - The character
+ */
+const shortenFingers = (model: THREE.Object3D): void => {
+  ;(['Left', 'Right'] as const).forEach((side) =>
+    HAND_DIGITS.forEach((digit) =>
+      FINGER_JOINTS_PAST_KNUCKLE.forEach((joint) => {
+        model
+          .getObjectByName(`mixamorig${side}Hand${digit}${joint}`)
+          ?.position.multiplyScalar(FINGER_LENGTH_SCALE)
+      })
+    )
+  )
+}
+
+/**
+ * Hangs the bass on the character's chest on its strap, sized to the character, so it follows
+ * the body.
  * @param model - The character, already in the scene at its final scale
  * @param bass - The bass to hang
  * @param characterHeight - The character's height in world units
@@ -119,6 +141,7 @@ const strapBass = (model: THREE.Object3D, bass: BassModel, characterHeight: numb
   bass.group.rotation.set(0, BASS_NECK_YAW, BASS_NECK_TILT, 'YZX')
   model.parent?.add(bass.group)
   holdBone.attach(bass.group)
+  buildStrap(model, bass, holdBone, characterHeight)
 }
 
 /** A fingertip and where it should land, in the bass's own space. */
@@ -274,6 +297,7 @@ const pluckSweep = (progress: number): number =>
 export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): BassPlayerRig => {
   const characterHeight = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y
   const bones = readBones(model)
+  shortenFingers(model)
   const restQuaternions = new Map(bones.map((bone) => [bone.name, bone.quaternion.clone()]))
   applyHandPose(bones, 'Left', FRET_HAND_POSE, restQuaternions)
   applyHandPose(bones, 'Right', PLUCK_HAND_POSE, restQuaternions)
