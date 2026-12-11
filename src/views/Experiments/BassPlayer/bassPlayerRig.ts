@@ -49,6 +49,7 @@ import {
 } from './config'
 import { fingeringForNotes } from './fretboard'
 import { createHeadNod } from './headNod'
+import { createLegBounce } from './legBounce'
 import { choosePluckSlot, fretPressLift } from './plucking'
 import { buildStrap } from './strap'
 import type { BassModel, Fingering, FrettingFinger, SoundingBassNote } from './types'
@@ -337,16 +338,19 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
   let secondsSinceOnset = Number.POSITIVE_INFINITY
   let previousProgress = 1
   const headNod = createHeadNod()
+  const legBounce = createLegBounce(model)
 
   bass.fretPoint({ stringIndex: 0, fret: fingering.anchorFret }, fretLead.point)
 
   /**
-   * Nods the head and sways the upper spine with the mix, through the smooth, normalized follower.
+   * Nods the head, sways the upper spine and bends the knees with the mix, through the smooth,
+   * normalized follower.
    * @param accent - How hard the mix hit since the last frame, from 0 to 1
    * @param delta - Seconds since the last frame
    */
   const nodToAudio = (accent: number, delta: number): void => {
     const nod = headNod.step(accent, delta)
+    legBounce.bend(nod)
     neck.quaternion.copy(neckRest).multiply(beatTurn.setFromAxisAngle(X_AXIS, HEAD_NOD_ANGLE * nod))
     spine.quaternion
       .copy(spineRest)

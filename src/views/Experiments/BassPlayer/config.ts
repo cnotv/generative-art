@@ -217,6 +217,17 @@ export const STRAP_WAYPOINTS: { bone: string; offset: CoordinateTuple }[] = [
 /** The strap's width, in character heights, and its leather. */
 export const STRAP_WIDTH = 0.03
 export const STRAP_COLOR = 0x2a2226
+/**
+ * The knees bend with the same rhythm as the nod, slightly: a little bend at rest and a bounce on
+ * top of it, in radians at the hip. The hips drop by exactly what the bent legs lose in height,
+ * so the feet stay planted. The sign turns the bend so the knees go forward on this rig.
+ */
+export const KNEE_REST_BEND = 0.05
+export const KNEE_BOUNCE_BEND = 0.09
+export const KNEE_BEND_SIGN = 1
+export const LEG_SIDES = ['Left', 'Right'] as const
+export const HIPS_BONE = 'mixamorigHips'
+
 /** How far the strap floats off the skin, and how far out each skin ray starts, in character heights. */
 export const STRAP_SKIN_GAP = 0.006
 export const STRAP_RAY_START = 0.4
@@ -308,7 +319,7 @@ export const NECK_BONE = 'mixamorigNeck'
 export const SPINE_BONE = 'mixamorigSpine1'
 
 /** Head nod and body sway at a full swing either way, in radians. */
-export const HEAD_NOD_ANGLE = 0.26
+export const HEAD_NOD_ANGLE = 0.3
 export const SPINE_SWAY_ANGLE = 0.05
 /** How hard each sound in the mix pushes the nod: the kick leads, everything else nudges. */
 export const KICK_ACCENT = 1
@@ -323,8 +334,8 @@ export const ACCENT_LATE_WINDOW_CYCLES = 0.05
  * hi hats raises the average and barely moves the head.
  */
 export const NOD_ATTACK_SECONDS = 0.09
-export const NOD_RELEASE_SPEED = 8
-export const NOD_FREQUENCY = 2
+export const NOD_RELEASE_SPEED = 4
+export const NOD_FREQUENCY = 1.5
 export const NOD_CENTER_SECONDS = 1.2
 export const NOD_LEVEL_DECAY_SECONDS = 2.5
 /** How quickly the measured peak rises to a bigger swing, in seconds; never instantly, so it never jolts. */

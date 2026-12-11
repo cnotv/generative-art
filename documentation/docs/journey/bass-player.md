@@ -122,7 +122,14 @@ slow average and scaled by its recent peak. That last step is what makes a busy 
 sparse one both nod fully, while a steady wash of hi hats only lifts the average and barely
 moves the head. The first version kicked the spring's velocity on every hit, which is smooth in
 position but changes speed in a single frame, and that read as a jerk; the test now holds the
-nod's change of speed per frame under what a smooth full swing of its own needs.
+nod's change of speed per frame under what a smooth full swing of its own needs. The spring runs slow, about one and a half swings a second, so the head rolls with the groove
+rather than ticking on every hit.
+
+The same follower bends the knees: a slight bend at rest and a small bounce on top. The thigh
+tips forward, the shin back twice as far and the foot forward again, so the foot keeps its angle,
+and the hips drop by exactly the height the bent leg loses, which keeps the feet planted without
+an IK (inverse kinematics) solve. The bend's sign depends on how the rig's leg bones are rolled,
+so it was checked by measuring whether the knee moved ahead of the line from hip to foot.
 
 Two things made the first spring barely move. Strudel reports its haps on its own frame, which
 can land after ours, so a kick checked against our last frame was often already behind it and

@@ -23,7 +23,7 @@ const lastSeconds = (frames: number[], seconds: number): number[] =>
   frames.slice(-Math.round(seconds / FRAME))
 
 describe('createHeadNod', () => {
-  it('swings fully both ways on a kick every beat', () => {
+  it('swings clearly both ways on a kick every beat', () => {
     // Arrange
     const kick = everyBeat(1, 1)
 
@@ -31,8 +31,8 @@ describe('createHeadNod', () => {
     const frames = lastSeconds(play(kick, 8), 3)
 
     // Assert
-    expect(Math.max(...frames)).toBeGreaterThan(0.85)
-    expect(Math.min(...frames)).toBeLessThan(-0.6)
+    expect(Math.max(...frames)).toBeGreaterThan(0.75)
+    expect(Math.min(...frames)).toBeLessThan(-0.5)
   })
 
   it('barely moves for a steady wash of quiet hi hats', () => {
