@@ -163,6 +163,17 @@ standing on edge the way a band swept along the path's own frames does.
 
 ![From behind: the strap lies over the left shoulder and runs down the back to the end pin](/img/bass-player/strap-back.webp)
 
+## Waiting for the song
+
+Strudel takes a while to load its sounds, and a browser keeps the audio suspended until the
+visitor first clicks, so there can be a long silence before the first note. The character fills
+it: from asking for a song until its first sounds arrive, it holds one palm out to the
+audience and cups the other hand over its headphone, listening. Each arm is solved with the same
+two bone solve and hand turn as playing, toward a wrist point beside its anchor bone, and the
+result is blended over the playing pose by a weight that eases in and out. The fingers' waiting
+curl is worked out once at load, because posing a hand allocates, and the playing curl is put
+back before each frame's playing solve, so a blend never leaves the fingers half bent.
+
 ## Stage
 
 Every stage lamp is a real spotlight with its own model: a row on a truss behind the player and

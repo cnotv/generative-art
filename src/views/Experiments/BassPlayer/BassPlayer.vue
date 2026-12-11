@@ -62,6 +62,8 @@ const reactiveConfig = createReactiveConfig({ song: initialSongId })
 /** Written by Strudel's drawer every frame and read by the animation loop, so kept out of Vue. */
 let activeHaps: unknown[] = []
 let isPlaying = false
+/** From asking for a song until its first sounds arrive, the character holds its waiting pose. */
+let isLoadingSong = false
 let playback: StrudelPlayback | null = null
 
 const currentSong = () =>
@@ -72,6 +74,7 @@ const loadPlayback = async (): Promise<StrudelPlayback> => {
     onEvaluated: () => undefined,
     onFrame: (haps) => {
       activeHaps = haps
+      if (haps.length > 0) isLoadingSong = false
     },
     onStopped: () => {
       activeHaps = []
@@ -84,13 +87,16 @@ const loadPlayback = async (): Promise<StrudelPlayback> => {
 const play = async (): Promise<void> => {
   const song = currentSong()
   if (!song) return
+  isLoadingSong = true
   const strudel = await loadPlayback()
   const result = await strudel.evaluateCode(song.code)
   isPlaying = result.success
+  if (!result.success) isLoadingSong = false
 }
 
 const stop = async (): Promise<void> => {
   isPlaying = false
+  isLoadingSong = false
   activeHaps = []
   await playback?.stopPlayback()
 }
@@ -160,7 +166,7 @@ onMounted(async () => {
           accentCountedUntil = countedUntil
           const delta = getDelta()
           stageLamps.update(delta)
-          rig.update(notes, accent, delta)
+          rig.update(notes, accent, delta, isLoadingSong)
         }
       })
       animate({ timeline: timelineManager })

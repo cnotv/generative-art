@@ -431,3 +431,42 @@ export const PLUCK_HAND_POSE: HandPoseDefinition = {
   ring: [1.2, 1.1, 0.9],
   pinky: [1.1, 1.0, 0.8]
 }
+
+/**
+ * While the song loads, the character holds one palm out to the audience, asking them to wait,
+ * and cups the other hand over its headphone, listening. Each hand's wrist goes to its anchor
+ * bone plus its reach, and the elbow toward its pole; both in character heights along the
+ * character's own axes (x to its left, y up, z forward). The fingers point along their
+ * direction and curl toward the palm's side: forward for the open palm, toward the head for the
+ * cupped hand.
+ */
+export const WAITING_STOP_HAND = {
+  anchorBone: 'mixamorigRightArm',
+  reach: [0.03, -0.05, 0.2],
+  pole: [-0.45, 0.45, 0.2],
+  direction: [0, 1, 0.1],
+  curl: [0, 0, 1]
+}
+export const WAITING_EAR_HAND = {
+  anchorBone: 'mixamorigHead',
+  reach: [0.1, 0, 0],
+  pole: [0.5, 0.7, -0.1],
+  direction: [0, 1, -0.2],
+  curl: [-1, 0, 0]
+}
+export const WAITING_STOP_HAND_POSE: HandPoseDefinition = {
+  thumb: [0.2, 0.1, 0.1],
+  index: [0.2, 0.2, 0.1],
+  middle: [0.2, 0.2, 0.1],
+  ring: [0.2, 0.2, 0.1],
+  pinky: [0.2, 0.2, 0.1]
+}
+export const WAITING_EAR_HAND_POSE: HandPoseDefinition = {
+  thumb: [0.3, 0.3, 0.2],
+  index: [0.35, 0.45, 0.3],
+  middle: [0.35, 0.45, 0.3],
+  ring: [0.35, 0.45, 0.3],
+  pinky: [0.35, 0.45, 0.3]
+}
+/** How quickly the character eases into the waiting pose and back to playing, per second. */
+export const WAITING_BLEND_SPEED = 4

@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import {
   applyHandPose,
-  ikApplyWorldDirectionToBone,
   ikFindTwoBoneChain,
   ikSolveOneBoneAim,
   ikSolveTwoBoneChain
@@ -48,10 +47,12 @@ import {
   WRIST_OFFSET_LIMIT
 } from './config'
 import { fingeringForNotes } from './fretboard'
+import { createHandAimer } from './handAim'
 import { createHeadNod } from './headNod'
 import { createLegBounce } from './legBounce'
 import { choosePluckSlot, fretPressLift } from './plucking'
 import { buildStrap } from './strap'
+import { createWaitingPose } from './waitingPose'
 import type { BassModel, Fingering, FrettingFinger, SoundingBassNote } from './types'
 
 const X_AXIS = new THREE.Vector3(1, 0, 0)
@@ -181,47 +182,26 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
   const fingers = new Map(
     HAND_DIGITS.map((finger) => [finger, findFinger(model, side, finger)] as const)
   )
+  const aimHand = createHandAimer(
+    arm.end,
+    directionBone,
+    fingers.get(HAND_DIRECTION_BONE_FINGER)?.tip ?? directionBone
+  )
   // Pre-allocated: written every frame, and the loop allocates nothing.
   const wristWorld = new THREE.Vector3()
   const poleWorld = new THREE.Vector3()
   const pointWorld = new THREE.Vector3()
-  const currentDirection = new THREE.Vector3()
   const desiredDirection = new THREE.Vector3()
-  const handWorld = new THREE.Vector3()
-  const tipLocal = new THREE.Vector3()
-  const currentCurl = new THREE.Vector3()
   const desiredCurl = new THREE.Vector3()
-  const curlTip = fingers.get(HAND_DIRECTION_BONE_FINGER)?.tip ?? directionBone
+  const tipLocal = new THREE.Vector3()
   const landingPoint = new THREE.Vector3()
 
-  const readHandDirection = (): THREE.Vector3 => {
-    arm.end.getWorldPosition(handWorld)
-    return directionBone.getWorldPosition(currentDirection).sub(handWorld).normalize()
-  }
-
-  /**
-   * Which way the resting fingers curl, read off the hand rather than assumed: the middle
-   * fingertip's offset from its knuckle, square to the hand's direction.
-   * @returns The curl direction, normalized, in world space
-   */
-  const readCurl = (): THREE.Vector3 => {
-    curlTip.getWorldPosition(currentCurl).sub(directionBone.getWorldPosition(handWorld))
-    return currentCurl.projectOnPlane(readHandDirection()).normalize()
-  }
-
-  /** Points the fingers' way, then rolls the hand about it until they curl the right way. */
+  /** Points the fingers' way on the bass, then rolls the hand until they curl the right way. */
   const turnHand = (): void => {
-    desiredDirection.copy(handDirection).transformDirection(bass.group.matrixWorld)
-    ikApplyWorldDirectionToBone(arm.end, readHandDirection(), desiredDirection)
-    arm.end.updateMatrixWorld(true)
-    readCurl()
-    desiredCurl
-      .copy(curlDirection)
-      .transformDirection(bass.group.matrixWorld)
-      .projectOnPlane(currentDirection)
-      .normalize()
-    ikApplyWorldDirectionToBone(arm.end, currentCurl, desiredCurl)
-    arm.end.updateMatrixWorld(true)
+    aimHand(
+      desiredDirection.copy(handDirection).transformDirection(bass.group.matrixWorld),
+      desiredCurl.copy(curlDirection).transformDirection(bass.group.matrixWorld)
+    )
   }
 
   const aimFingers = (targets: readonly FingerTarget[]): void =>
@@ -265,8 +245,14 @@ export type BassPlayerRig = {
    * @param notes - The bass notes sounding, lowest first
    * @param accent - How hard the whole mix hit since the last frame, from 0 to 1
    * @param delta - Seconds since the last frame
+   * @param isWaiting - Whether the song is still loading, which holds the waiting pose
    */
-  update: (notes: readonly SoundingBassNote[], accent: number, delta: number) => void
+  update: (
+    notes: readonly SoundingBassNote[],
+    accent: number,
+    delta: number,
+    isWaiting: boolean
+  ) => void
 }
 
 const pluckSweep = (progress: number): number =>
@@ -311,6 +297,7 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
     curlDirection: new THREE.Vector3(...PLUCK_CURL_DIRECTION).normalize(),
     wristOffset: new THREE.Vector3(...PLUCK_WRIST_OFFSET)
   })
+  const waitingPose = createWaitingPose({ model, bones, restQuaternions, characterHeight })
   const neck = findBone(model, NECK_BONE)
   const spine = findBone(model, SPINE_BONE)
   const neckRest = neck.quaternion.clone()
@@ -427,7 +414,12 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
     pluckHand.place(pluckTargets[pluckingSlot], pluckTargets)
   }
 
-  const update = (notes: readonly SoundingBassNote[], accent: number, delta: number): void => {
+  const update = (
+    notes: readonly SoundingBassNote[],
+    accent: number,
+    delta: number,
+    isWaiting: boolean
+  ): void => {
     const [note] = notes
     const isOnset = note !== undefined && note.progress < previousProgress
     previousProgress = note ? note.progress : 1
@@ -448,8 +440,10 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
       )
     )
     model.updateMatrixWorld(true)
+    waitingPose.restore()
     playFrets(note, delta)
     playPluck(note, isOnset, delta)
+    waitingPose.blend(isWaiting, delta)
   }
 
   return { update }
