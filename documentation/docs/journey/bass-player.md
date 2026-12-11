@@ -12,7 +12,7 @@ sidebar_position: 133
 :::
 
 The Bass Player view puts the Rig Animator's character on a stage with a bass and lets the
-Strudel rock songs play. Nothing is keyframed. Every frame the view asks Strudel which notes are
+Strudel rock, funk and jazz songs play. Nothing is keyframed. Every frame the view asks Strudel which notes are
 sounding, picks out the bass line, works out where on the neck a bassist would stop that note,
 and solves the character's arms to reach it.
 
@@ -80,22 +80,39 @@ Two things made the first version look wrong while its numbers looked perfect.
 - **The hand's roll was free.** Pointing the hand one way still leaves it free to spin about
   that direction, and the back of the fretting hand ended up facing the audience. The roll is now
   set from the way the resting fingers actually curl, read off the middle finger, rather than
-  from an assumed palm side: the fretting fingers have to curl forward onto the board from under
-  the neck, the plucking fingers into the bass top.
+  from an assumed palm side.
+
+The second version still curled the fretting fingers toward the audience, with the palm open to
+the room. A real bassist's palm faces the neck: the wrist hangs below it, the knuckles sit just
+under its lower edge a little in front of the board, the fingers arch up over the strings and
+press down into them just behind the fret, and the thumb rests on the back of the neck behind
+the middle finger. Matching that took three changes. The curl now points back into the board
+rather than out of it. The fretting hand lands its knuckle, not its fingertip, at a fixed offset
+below the note, because a resting fingertip is a poor guide to where the whole hand should be:
+landing the tip let the solver push the knuckles out in front of the board. And the thumb is
+aimed at a point on the back of the neck like any other digit.
 
 ![Close-up of the fretting hand: fingers come up from behind the neck and press the strings between the frets](/img/bass-player/fretting.webp)
 
-## The bass hangs on the spine
+## The bass hangs on the chest
 
-The bass is attached to the character's spine bone, so it rides the body. The arms are solved
+The bass is attached to the character's chest bone, the one the shoulders hang off, so it rides
+the body. It first hung from the lowest spine bone, below the one that sways with the music; the
+shoulders then moved while the bass stayed put, and the arms stretched and twisted to follow. The arms are solved
 every frame with the rig package's two bone inverse kinematics, which only rotates the shoulder
 and elbow, against targets expressed in the bass's own space. Because the targets move with
-the bass, the head nod and upper spine sway on the beat never pull the hands off the strings.
+the bass, the head nod and upper spine sway never pull the hands off the strings. Both follow the bass
+line itself rather than a fixed beat loop: every note onset kicks an accent that fades until the
+next one, and the head chases that accent, so a busy funk line bobs the head busily and a held
+note or a rest lets it settle.
 
 The first placement looked right from the front and wrong from the side: the neck swung so far
 forward that the fretting arm was fully stretched out at the audience. The front view cannot
 show depth, so the neck's forward swing was cut back and its upward tilt raised until the first
-fret sat inside the arm's reach from both angles.
+fret sat inside the arm's reach from both angles. A later measurement showed the fretting arm
+still fully straight, shoulder to wrist exactly its length, which is what made the wrist fold
+over: the bass was scaled down to half the character's height and drawn closer to the body
+until the arm reached the first frets at about seven eighths of its length.
 
 | Front                                                                                    | Side                                                                                                       |
 | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |

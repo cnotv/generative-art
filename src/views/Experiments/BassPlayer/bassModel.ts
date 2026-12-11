@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { disposeObject } from '@webgamekit/threejs'
-import { BASS_COLORS, BASS_DIMENSIONS } from './config'
+import { BASS_COLORS, BASS_DIMENSIONS, FRET_PRESS_POSITION, THUMB_BEHIND_NECK } from './config'
 import { fretDistanceFromNut } from './fretboard'
 import type { BassModel, FretPosition } from './types'
 
@@ -175,10 +175,23 @@ export const buildBassModel = (): BassModel => {
 
   const fretPoint = (position: FretPosition, target: THREE.Vector3): THREE.Vector3 => {
     const fret = Math.max(1, position.fret)
-    return target.set((fretX(fret - 1) + fretX(fret)) / 2, stringY(position.stringIndex), stringZ)
+    return target.set(
+      THREE.MathUtils.lerp(fretX(fret - 1), fretX(fret), FRET_PRESS_POSITION),
+      stringY(position.stringIndex),
+      stringZ
+    )
   }
   const pluckPoint = (stringIndex: number, target: THREE.Vector3): THREE.Vector3 =>
     target.set(pickupX + pickupLength, stringY(stringIndex), stringZ)
 
-  return { group, strings, fretPoint, pluckPoint, dispose: () => disposeObject(group) }
+  const thumbPoint = (fret: number, target: THREE.Vector3): THREE.Vector3 => {
+    const clampedFret = Math.max(1, fret)
+    return target.set(
+      (fretX(clampedFret - 1) + fretX(clampedFret)) / 2,
+      0,
+      frontZ - neckThickness - THUMB_BEHIND_NECK
+    )
+  }
+
+  return { group, strings, fretPoint, pluckPoint, thumbPoint, dispose: () => disposeObject(group) }
 }

@@ -1,6 +1,6 @@
 import type * as THREE from 'three'
 
-/** One rock song the view offers, and the sound its bass line is played on. */
+/** One rock, funk or jazz song the view offers, and the sound its bass line is played on. */
 export type BassSong = {
   id: string
   bassSound: string
@@ -49,5 +49,11 @@ export type BassModel = {
    * @param target - Written with the point
    */
   pluckPoint: (stringIndex: number, target: THREE.Vector3) => THREE.Vector3
+  /**
+   * Writes where the fretting thumb rests on the back of the neck, in the bass's own space.
+   * @param fret - The fret the thumb sits behind
+   * @param target - Written with the point
+   */
+  thumbPoint: (fret: number, target: THREE.Vector3) => THREE.Vector3
   dispose: () => void
 }

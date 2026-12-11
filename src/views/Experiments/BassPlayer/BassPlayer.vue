@@ -132,7 +132,7 @@ onMounted(async () => {
           const cycle = isPlaying && playback ? playback.readPosition().cycle : 0
           const notes =
             song && isPlaying ? readSoundingBassNotes(activeHaps, cycle, song.bassSound) : []
-          rig.update(notes, cycle, getDelta())
+          rig.update(notes, getDelta())
         }
       })
       animate({ timeline: timelineManager })

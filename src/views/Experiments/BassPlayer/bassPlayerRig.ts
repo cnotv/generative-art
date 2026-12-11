@@ -14,13 +14,13 @@ import {
   BASS_LENGTH_TO_HEIGHT,
   BASS_NECK_TILT,
   BASS_NECK_YAW,
-  BEATS_PER_CYCLE,
   FINGERTIP_SOLVE_ROUNDS,
   FRET_HAND_DIRECTION,
   FRET_CURL_DIRECTION,
   FRET_HAND_POSE,
   FRET_HAND_SPEED,
   FRET_HOVER_LIFT,
+  FRET_KNUCKLE_OFFSET,
   FRET_WRIST_OFFSET,
   HAND_DIRECTION_BONE,
   HAND_DIRECTION_BONE_FINGER,
@@ -28,6 +28,8 @@ import {
   LEFT_ELBOW_POLE,
   LEFT_HAND_BONE,
   NECK_BONE,
+  NOD_FOLLOW_SPEED,
+  NOD_RELEASE_SPEED,
   OPEN_STRING_NOTES,
   PLUCK_DEPTH,
   PLUCK_FINGERS,
@@ -47,6 +49,11 @@ import type { BassModel, Fingering, FrettingFinger, SoundingBassNote } from './t
 
 const X_AXIS = new THREE.Vector3(1, 0, 0)
 const FINGER_NAMES: FrettingFinger[] = ['Index', 'Middle', 'Ring', 'Pinky']
+/** Any digit the solver can aim: the four fretting fingers and the thumb. */
+type HandDigit = FrettingFinger | 'Thumb'
+const HAND_DIGITS: HandDigit[] = [...FINGER_NAMES, 'Thumb']
+/** The thumb sits behind the middle finger, one fret above the anchor. */
+const THUMB_FRET_SLOT = 1
 const FINGER_TIP_JOINT = 4
 const FINGER_LAST_JOINT = 3
 
@@ -68,7 +75,7 @@ const readBones = (model: THREE.Object3D): THREE.Bone[] =>
 /** One finger: the knuckle that aims it, the joint at its end, and the curl it rests in. */
 type FingerChain = { base: THREE.Bone; tip: THREE.Bone; posedQuaternion: THREE.Quaternion }
 
-const findFinger = (model: THREE.Object3D, side: HandSide, finger: FrettingFinger): FingerChain => {
+const findFinger = (model: THREE.Object3D, side: HandSide, finger: HandDigit): FingerChain => {
   const prefix = `mixamorig${side}Hand${finger}`
   const base = findBone(model, `${prefix}1`)
   const tip = model.getObjectByName(`${prefix}${FINGER_TIP_JOINT}`)
@@ -97,7 +104,7 @@ const strapBass = (model: THREE.Object3D, bass: BassModel, characterHeight: numb
 }
 
 /** A fingertip and where it should land, in the bass's own space. */
-type FingerTarget = { finger: FrettingFinger; point: THREE.Vector3 }
+type FingerTarget = { finger: HandDigit; point: THREE.Vector3 }
 
 /** Places one hand so the chosen fingertips land on their points on the bass. */
 type HandSolver = {
@@ -117,23 +124,34 @@ type HandSolverOptions = {
   handDirection: THREE.Vector3
   curlDirection: THREE.Vector3
   wristOffset: THREE.Vector3
+  /** When set, the lead finger's knuckle lands this far from its point, instead of its tip on it. */
+  knuckleOffset?: THREE.Vector3
 }
 
 /**
- * Solves one arm from the fingertip back. The arm's two bone IK only reaches for a wrist, so
- * each round solves the arm, turns the hand, aims the fingers, measures where the lead
- * fingertip actually landed and moves the wrist target by the miss. The correction is kept for
+ * Solves one arm from the hand back. The arm's two bone IK only reaches for a wrist, so each
+ * round solves the arm, turns the hand, measures where the lead finger landed (its tip, or its
+ * knuckle when the hand has a knuckle offset) and moves the wrist target by the miss. The correction is kept for
  * the next frame, so a few rounds a frame are enough to settle.
  * @param options - The rig, the bass, the arm and its hints
  * @returns The solver for that hand
  */
 const createHandSolver = (options: HandSolverOptions): HandSolver => {
-  const { model, bass, side, handBoneName, pole, handDirection, curlDirection, wristOffset } =
-    options
+  const {
+    model,
+    bass,
+    side,
+    handBoneName,
+    pole,
+    handDirection,
+    curlDirection,
+    wristOffset,
+    knuckleOffset
+  } = options
   const arm = findChain(model, handBoneName)
   const directionBone = findBone(model, `mixamorig${side}Hand${HAND_DIRECTION_BONE}`)
   const fingers = new Map(
-    FINGER_NAMES.map((finger) => [finger, findFinger(model, side, finger)] as const)
+    HAND_DIGITS.map((finger) => [finger, findFinger(model, side, finger)] as const)
   )
   // Pre-allocated: written every frame, and the loop allocates nothing.
   const wristWorld = new THREE.Vector3()
@@ -146,6 +164,7 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
   const currentCurl = new THREE.Vector3()
   const desiredCurl = new THREE.Vector3()
   const curlTip = fingers.get(HAND_DIRECTION_BONE_FINGER)?.tip ?? directionBone
+  const landingPoint = new THREE.Vector3()
 
   const readHandDirection = (): THREE.Vector3 => {
     arm.end.getWorldPosition(handWorld)
@@ -187,16 +206,21 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
 
   const place = (lead: FingerTarget, targets: readonly FingerTarget[]): void => {
     fingers.forEach((chain) => chain.base.quaternion.copy(chain.posedQuaternion))
-    const leadTip = fingers.get(lead.finger)?.tip
-    if (!leadTip) return
+    const leadChain = fingers.get(lead.finger)
+    if (!leadChain) return
+    const landingJoint = knuckleOffset ? leadChain.base : leadChain.tip
+    landingPoint.copy(lead.point)
+    if (knuckleOffset) landingPoint.add(knuckleOffset)
     poleWorld.copy(model.position).add(pole)
     Array.from({ length: FINGERTIP_SOLVE_ROUNDS }).forEach(() => {
-      bass.group.localToWorld(wristWorld.copy(lead.point).add(wristOffset))
+      bass.group.localToWorld(wristWorld.copy(landingPoint).add(wristOffset))
       ikSolveTwoBoneChain(arm, wristWorld, poleWorld)
       arm.root.updateMatrixWorld(true)
       turnHand()
-      bass.group.worldToLocal(leadTip.getWorldPosition(tipLocal))
-      wristOffset.add(tipLocal.subVectors(lead.point, tipLocal)).clampLength(0, WRIST_OFFSET_LIMIT)
+      bass.group.worldToLocal(landingJoint.getWorldPosition(tipLocal))
+      wristOffset
+        .add(tipLocal.subVectors(landingPoint, tipLocal))
+        .clampLength(0, WRIST_OFFSET_LIMIT)
     })
     // Aimed only once the wrist has settled: aiming inside the rounds would let the finger
     // absorb the whole miss and leave the wrist wherever it started.
@@ -211,10 +235,9 @@ export type BassPlayerRig = {
   /**
    * Poses the character for one frame.
    * @param notes - The bass notes sounding, lowest first
-   * @param cycle - Playback position in cycles, for the beat
    * @param delta - Seconds since the last frame
    */
-  update: (notes: readonly SoundingBassNote[], cycle: number, delta: number) => void
+  update: (notes: readonly SoundingBassNote[], delta: number) => void
 }
 
 const pluckSweep = (progress: number): number =>
@@ -224,7 +247,7 @@ const pluckSweep = (progress: number): number =>
  * Straps the bass to a Mixamo character and drives its skeleton from the notes. The left hand
  * frets one finger per fret, each pressing fingertip on its own string at its fret; the right
  * hand alternates index and middle, each stroke sweeping the fingertip across the string; the
- * head and upper spine bob on the beat.
+ * head and upper spine nod on every bass note, so they follow the bass line's rhythm.
  * @param model - The character, in the scene at its final scale
  * @param bass - The bass it plays
  * @returns The rig to update every frame
@@ -245,7 +268,8 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
     pole: new THREE.Vector3(...LEFT_ELBOW_POLE).multiplyScalar(characterHeight),
     handDirection: new THREE.Vector3(...FRET_HAND_DIRECTION).normalize(),
     curlDirection: new THREE.Vector3(...FRET_CURL_DIRECTION).normalize(),
-    wristOffset: new THREE.Vector3(...FRET_WRIST_OFFSET)
+    wristOffset: new THREE.Vector3(...FRET_WRIST_OFFSET),
+    knuckleOffset: new THREE.Vector3(...FRET_KNUCKLE_OFFSET)
   })
   const pluckHand = createHandSolver({
     model,
@@ -268,6 +292,7 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
     finger,
     point: new THREE.Vector3()
   }))
+  const thumbTarget: FingerTarget = { finger: 'Thumb', point: new THREE.Vector3() }
   const fretLead: FingerTarget = { finger: 'Index', point: new THREE.Vector3() }
   const fretLeadGoal = new THREE.Vector3()
   const pluckTargets: FingerTarget[] = PLUCK_FINGERS.map((finger) => ({
@@ -280,17 +305,24 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
   let pluckedString = 0
   let strokeCount = 0
   let previousProgress = 1
+  let accent = 0
+  let nod = 0
 
   bass.fretPoint({ stringIndex: 0, fret: fingering.anchorFret }, fretLead.point)
 
-  const bobOnBeat = (cycle: number): void => {
-    const bounce = (1 - Math.cos(cycle * BEATS_PER_CYCLE * Math.PI * 2)) / 2
-    neck.quaternion
-      .copy(neckRest)
-      .multiply(beatTurn.setFromAxisAngle(X_AXIS, HEAD_NOD_ANGLE * bounce))
+  /**
+   * Each note onset kicks the accent to full and it fades until the next; the nod chases the
+   * accent rather than jumping to it, so a fast run reads as a groove, not a twitch.
+   * @param isOnset - Whether a new bass note started this frame
+   * @param delta - Seconds since the last frame
+   */
+  const nodToNotes = (isOnset: boolean, delta: number): void => {
+    accent = isOnset ? 1 : accent * Math.exp(-NOD_RELEASE_SPEED * delta)
+    nod += (accent - nod) * (1 - Math.exp(-NOD_FOLLOW_SPEED * delta))
+    neck.quaternion.copy(neckRest).multiply(beatTurn.setFromAxisAngle(X_AXIS, HEAD_NOD_ANGLE * nod))
     spine.quaternion
       .copy(spineRest)
-      .multiply(beatTurn.setFromAxisAngle(X_AXIS, SPINE_SWAY_ANGLE * bounce))
+      .multiply(beatTurn.setFromAxisAngle(X_AXIS, SPINE_SWAY_ANGLE * nod))
   }
 
   /**
@@ -322,20 +354,21 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
       fretTargets.find(({ finger }) => finger === fretLead.finger)?.point ?? fretLeadGoal
     )
     fretLead.point.lerp(fretLeadGoal, 1 - Math.exp(-FRET_HAND_SPEED * delta))
-    fretHand.place(
-      fretLead,
-      fretTargets.map((target) => (target.finger === fretLead.finger ? fretLead : target))
-    )
+    bass.thumbPoint(fingering.anchorFret + THUMB_FRET_SLOT, thumbTarget.point)
+    fretHand.place(fretLead, [
+      ...fretTargets.map((target) => (target.finger === fretLead.finger ? fretLead : target)),
+      thumbTarget
+    ])
   }
 
   /**
    * The plucking finger sweeps across its string and comes to rest past it, toward the thumb;
    * the other hovers ready over the next string.
    * @param note - The lowest bass note sounding, if any
+   * @param isOnset - Whether that note started this frame, which starts a new stroke
    */
-  const playPluck = (note: SoundingBassNote | undefined): void => {
-    if (note && note.progress < previousProgress) strokeCount += 1
-    previousProgress = note ? note.progress : 1
+  const playPluck = (note: SoundingBassNote | undefined, isOnset: boolean): void => {
+    if (isOnset) strokeCount += 1
     const pluckingSlot = strokeCount % PLUCK_FINGERS.length
     pluckTargets.forEach((target, slot) => {
       if (slot === pluckingSlot) {
@@ -349,9 +382,11 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
     pluckHand.place(pluckTargets[pluckingSlot], pluckTargets)
   }
 
-  const update = (notes: readonly SoundingBassNote[], cycle: number, delta: number): void => {
-    bobOnBeat(cycle)
+  const update = (notes: readonly SoundingBassNote[], delta: number): void => {
     const [note] = notes
+    const isOnset = note !== undefined && note.progress < previousProgress
+    previousProgress = note ? note.progress : 1
+    nodToNotes(isOnset, delta)
     if (note) {
       fingering = fingeringForNotes(
         notes.map(({ midiNote }) => midiNote),
@@ -369,7 +404,7 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
     )
     model.updateMatrixWorld(true)
     playFrets(delta)
-    playPluck(note)
+    playPluck(note, isOnset)
   }
 
   return { update }
