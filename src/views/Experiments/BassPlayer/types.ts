@@ -4,7 +4,12 @@ import type * as THREE from 'three'
 export type BassSong = {
   id: string
   bassSound: string
+  /** The right hand slaps and pops this song rather than plucking it. */
+  isSlap?: boolean
 }
+
+/** A slap bass stroke: the thumb striking a low string or the index popping a high one. */
+export type SlapStroke = 'thumb' | 'pop'
 
 /** Where a note is stopped on the neck: string index from the lowest (0) and the fret. */
 export type FretPosition = {
@@ -25,6 +30,9 @@ export type HandDigit = FrettingFinger | 'Thumb'
  * places the hand by that knuckle rather than by the tip.
  */
 export type FingerTarget = { finger: HandDigit; point: THREE.Vector3; knuckle?: THREE.Vector3 }
+
+/** How the fretting hand touches the strings this frame. */
+export type FretTouch = { isDamped?: boolean; vibrato?: number }
 
 /** A point on the neck: distance from the nut as a share of the scale length, and the string. */
 export type NeckPoint = [number, number]
@@ -64,6 +72,8 @@ export type SoundingBassNote = {
   midiNote: number
   /** How far through the note playback is, 0 at its onset and 1 at its end. */
   progress: number
+  /** How long the note lasts, in cycles. */
+  cycles: number
 }
 
 /** The procedurally built instrument, and the points on it the hands reach for. */

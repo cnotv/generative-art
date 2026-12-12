@@ -129,8 +129,8 @@ export const BASS_SONGS: BassSong[] = [
   { id: 'sun-bleached', bassSound: 'fuzzbass' },
   { id: 'rust-and-rain', bassSound: 'sawtooth' },
   { id: 'paper-skies', bassSound: 'grungebass_note' },
-  { id: 'uptown-strut', bassSound: 'gm_slap_bass_1' },
-  { id: 'late-fusion', bassSound: 'gm_slap_bass_1' }
+  { id: 'uptown-strut', bassSound: 'gm_slap_bass_1', isSlap: true },
+  { id: 'late-fusion', bassSound: 'gm_slap_bass_1', isSlap: true }
 ]
 export const DEFAULT_SONG_ID = 'uptown-strut'
 /**
@@ -371,6 +371,22 @@ export const PLUCK_STROKE_FRACTION = 0.35
 export const PLUCK_FINGERS = ['Index', 'Middle'] as const
 export const PLUCK_FINGER_LANES = [0.011, -0.011]
 export const PLUCK_ALTERNATE_SECONDS = 0.3
+/** A note this long, in cycles (one bar), rings and takes vibrato: a beat in four four. */
+export const LONG_NOTE_CYCLES = 0.25
+/** How far through a short note the hands start stopping the string. */
+export const DAMP_FROM_PROGRESS = 0.6
+export const VIBRATO_HERTZ = 5
+export const VIBRATO_DELAY_SECONDS = 0.15
+/** How far vibrato bends the string across the neck, in the bass's unit. */
+export const VIBRATO_WIDTH = 0.008
+/** Strings below this index are slapped with the thumb, the rest popped with the index. */
+export const SLAP_THUMB_STRINGS = 2
+export const SLAP_LIFT = 0.035
+export const SLAP_REBOUND_SECONDS = 0.12
+export const POP_LIFT = 0.03
+export const POP_SECONDS = 0.18
+/** A slap lands nearer the neck than a fingerstyle pluck, this far toward the nut. */
+export const SLAP_TOWARD_NECK = 0.05
 /** How quickly the fretting hand slides to a new fret, per second. */
 export const FRET_HAND_SPEED = 14
 

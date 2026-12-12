@@ -24,7 +24,11 @@ describe('createFretHandShape', () => {
     const bass = buildBassModel()
     const shape = createFretHandShape(bass)
 
-    shape.update(pressing(stringIndex, fret), { midiNote: 0, progress: 0.5 }, SETTLE_SECONDS)
+    shape.update(
+      pressing(stringIndex, fret),
+      { midiNote: 0, progress: 0.5, cycles: 1 },
+      SETTLE_SECONDS
+    )
 
     const expected = bass.fretPoint({ stringIndex, fret }, new THREE.Vector3())
     expect(shape.lead.point.distanceTo(expected)).toBeLessThan(1e-3)
@@ -35,7 +39,7 @@ describe('createFretHandShape', () => {
     const shape = createFretHandShape(bass)
     const hand = handPositionFor({ stringIndex: 1, fret: 3 }, HAND_POSITIONS)
 
-    shape.update(pressing(1, 3), { midiNote: 0, progress: 0.5 }, SETTLE_SECONDS)
+    shape.update(pressing(1, 3), { midiNote: 0, progress: 0.5, cycles: 1 }, SETTLE_SECONDS)
 
     shape.fingers
       .filter(({ finger }) => finger !== hand.finger)
@@ -46,15 +50,27 @@ describe('createFretHandShape', () => {
       })
   })
 
+  it('bends the pressed string with the vibrato', () => {
+    const bass = buildBassModel()
+    const shape = createFretHandShape(bass)
+
+    shape.update(pressing(1, 3), { midiNote: 0, progress: 0.5, cycles: 1 }, SETTLE_SECONDS, {
+      vibrato: 0.01
+    })
+
+    const straight = bass.fretPoint({ stringIndex: 1, fret: 3 }, new THREE.Vector3())
+    expect(shape.lead.point.y - straight.y).toBeCloseTo(0.01)
+  })
+
   it('keeps the hand where it was through an open string', () => {
     const bass = buildBassModel()
     const shape = createFretHandShape(bass)
-    shape.update(pressing(2, 3), { midiNote: 0, progress: 0.5 }, SETTLE_SECONDS)
+    shape.update(pressing(2, 3), { midiNote: 0, progress: 0.5, cycles: 1 }, SETTLE_SECONDS)
     const held = shape.lead.knuckle!.clone()
 
     shape.update(
       { anchorFret: 1, positions: [], presses: [] },
-      { midiNote: 0, progress: 0.5 },
+      { midiNote: 0, progress: 0.5, cycles: 1 },
       SETTLE_SECONDS
     )
 

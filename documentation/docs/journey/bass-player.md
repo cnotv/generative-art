@@ -235,3 +235,11 @@ The measured hand places the knuckle, and the fingertip aims from there. The ava
 shortened, so from where the real bassist held their knuckle the avatar's tip stopped up to three
 strings short. The knuckle now slides along its line to the fingertip until the finger spans the
 gap exactly: the direction of the measured hand is kept and the press lands on its string.
+
+## Damping, vibrato and slap
+
+The song only says when a note starts and ends, so note length is what picks the technique. A
+note of a beat or more rings and takes vibrato. A shorter one is stopped by both hands, which
+stay on the strings through the rest that follows. The two songs on the slap bass sound are
+slapped, the thumb on the low strings and an index pop on the high ones. Only the character
+changes; the music plays as written.

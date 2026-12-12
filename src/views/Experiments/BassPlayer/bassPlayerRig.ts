@@ -39,7 +39,8 @@ import {
   RIGHT_HAND_BONE,
   SPINE_BONE,
   SPINE_SWAY_ANGLE,
-  WRIST_OFFSET_LIMIT
+  WRIST_OFFSET_LIMIT,
+  SLAP_TOWARD_NECK
 } from './config'
 import { fingeringForNotes } from './fretboard'
 import { HAND_POSITIONS } from './handPositions'
@@ -48,6 +49,7 @@ import { createHandAimer } from './handAim'
 import { createHeadNod } from './headNod'
 import { createLegBounce } from './legBounce'
 import { choosePluckSlot } from './plucking'
+import { isDamping, isLongNote, slapLift, slapStroke, vibratoOffset } from './technique'
 import { buildStrap } from './strap'
 import { createWaitingPose } from './waitingPose'
 import type {
@@ -309,6 +311,7 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
   const beatTurn = new THREE.Quaternion()
   const fretShape = createFretHandShape(bass)
   const thumbTarget: FingerTarget = { finger: 'Thumb', point: new THREE.Vector3() }
+  const slapThumb: FingerTarget = { finger: 'Thumb', point: new THREE.Vector3() }
   const pluckTargets: FingerTarget[] = PLUCK_FINGERS.map((finger) => ({
     finger,
     point: new THREE.Vector3()
@@ -320,6 +323,7 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
   let pluckingSlot = 0
   let secondsSinceOnset = Number.POSITIVE_INFINITY
   let previousProgress = 1
+  let wasLongNote = false
   const headNod = createHeadNod()
   const legBounce = createLegBounce(model)
 
@@ -339,7 +343,10 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
   }
 
   const playFrets = (note: SoundingBassNote | undefined, delta: number): void => {
-    fretShape.update(fingering, note, delta)
+    fretShape.update(fingering, note, delta, {
+      isDamped: isDamping(note, wasLongNote),
+      vibrato: vibratoOffset(note, secondsSinceOnset)
+    })
     bass.thumbPoint(fingering.anchorFret + THUMB_FRET_SLOT, thumbTarget.point)
     fretHand.place(fretShape.lead, [
       ...fretShape.fingers.map((target) =>
@@ -354,36 +361,52 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
    * the other hovers over the same string in its own lane, so the two never cross. Slow notes
    * are all played with the index; the middle only alternates in on fast ones.
    * @param note - The lowest bass note sounding, if any
-   * @param isOnset - Whether that note started this frame, which starts a new stroke
-   * @param delta - Seconds since the last frame
    */
-  const playPluck = (note: SoundingBassNote | undefined, isOnset: boolean, delta: number): void => {
-    secondsSinceOnset += delta
-    if (isOnset) {
-      pluckingSlot = choosePluckSlot(pluckingSlot, secondsSinceOnset)
-      secondsSinceOnset = 0
-    }
+  const playPluck = (note: SoundingBassNote | undefined): void => {
+    const isDamped = isDamping(note, wasLongNote)
     pluckTargets.forEach((target, slot) => {
       bass.pluckPoint(pluckedString, target.point)
       target.point.x += PLUCK_FINGER_LANES[slot] ?? 0
       if (slot === pluckingSlot) {
-        target.point.y += PLUCK_DEPTH * (note ? pluckSweep(note.progress) : 1)
+        const sweep = note ? pluckSweep(note.progress) : 1
+        target.point.y += PLUCK_DEPTH * (isDamped ? 0 : sweep)
         return
       }
-      target.point.z += PLUCK_HOVER_LIFT
+      target.point.z += isDamped ? 0 : PLUCK_HOVER_LIFT
     })
     pluckHand.place(pluckTargets[pluckingSlot], pluckTargets)
+  }
+
+  /**
+   * The thumb strikes the low strings and bounces off; the index hooks under the high ones and
+   * pops them out. Damping lays the striking digit back on the string.
+   * @param isDamped - Whether the hand is stopping the string
+   */
+  const playSlap = (isDamped: boolean): void => {
+    const stroke = slapStroke(pluckedString)
+    const striker = stroke === 'thumb' ? slapThumb : pluckTargets[0]
+    bass.pluckPoint(pluckedString, striker.point)
+    striker.point.x += SLAP_TOWARD_NECK
+    striker.point.z += isDamped ? 0 : slapLift(stroke, secondsSinceOnset)
+    pluckHand.place(striker, [striker])
   }
 
   const update = (
     notes: readonly SoundingBassNote[],
     accent: number,
     delta: number,
-    isWaiting: boolean
+    isWaiting: boolean,
+    isSlap: boolean
   ): void => {
     const [note] = notes
     const isOnset = note !== undefined && note.progress < previousProgress
     previousProgress = note ? note.progress : 1
+    if (note) wasLongNote = isLongNote(note)
+    secondsSinceOnset += delta
+    if (isOnset) {
+      pluckingSlot = choosePluckSlot(pluckingSlot, secondsSinceOnset)
+      secondsSinceOnset = 0
+    }
     nodToAudio(accent, delta)
     if (note) {
       fingering = fingeringForNotes(
@@ -404,7 +427,8 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
     model.updateMatrixWorld(true)
     waitingPose.restore()
     playFrets(note, delta)
-    playPluck(note, isOnset, delta)
+    if (isSlap) playSlap(isDamping(note, wasLongNote))
+    else playPluck(note)
     waitingPose.blend(isWaiting, delta)
   }
 

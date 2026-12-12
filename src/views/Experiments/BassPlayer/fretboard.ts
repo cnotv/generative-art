@@ -165,7 +165,8 @@ export const readSoundingBassNotes = (
       const begin = Number(hap.whole?.begin)
       const end = Number(hap.whole?.end)
       if (midiNote === null || !Number.isFinite(begin) || !(end > begin)) return []
-      return [{ midiNote, progress: Math.min(1, Math.max(0, (cycle - begin) / (end - begin))) }]
+      const progress = Math.min(1, Math.max(0, (cycle - begin) / (end - begin)))
+      return [{ midiNote, progress, cycles: end - begin }]
     })
     .toSorted((first, second) => first.midiNote - second.midiNote)
 
