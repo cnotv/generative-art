@@ -2,12 +2,19 @@ import { describe, expect, it } from 'vitest'
 import {
   fretDistanceFromNut,
   fingeringForNotes,
+  handPositionFor,
   noteToMidi,
   readAudioAccent,
   readSoundingBassNotes
 } from './fretboard'
+import { HAND_POSITION_SOURCES, HAND_POSITIONS } from './handPositions'
+import type { HandPosition } from './types'
 
 const STANDARD_TUNING = [28, 33, 38, 43]
+/** One measured hand, on the index, which every other note borrows. */
+const INDEX_HAND: Record<string, HandPosition> = {
+  '2:3': { finger: 'Index', knuckle: [0.2, 4], tips: [[0.15, 2]] }
+}
 
 describe('noteToMidi', () => {
   it.each([
@@ -33,26 +40,39 @@ describe('fingeringForNotes', () => {
     ['the highest string the note reaches', [41], { stringIndex: 2, fret: 3 }],
     ['a note below the tuning, open on the low string', [26], { stringIndex: 0, fret: 0 }]
   ])('places %s', (_, midiNotes, position) => {
-    expect(fingeringForNotes(midiNotes, STANDARD_TUNING, 1).positions).toEqual([position])
+    expect(fingeringForNotes(midiNotes, STANDARD_TUNING, 1, INDEX_HAND).positions).toEqual([
+      position
+    ])
   })
 
   it('needs no finger for an open string and keeps the hand where it was', () => {
-    const fingering = fingeringForNotes([33], STANDARD_TUNING, 5)
+    const fingering = fingeringForNotes([33], STANDARD_TUNING, 5, INDEX_HAND)
 
     expect(fingering.presses).toEqual([])
     expect(fingering.anchorFret).toBe(5)
   })
 
   it('anchors the index on a single fretted note', () => {
-    expect(fingeringForNotes([41], STANDARD_TUNING, 1)).toEqual({
+    expect(fingeringForNotes([41], STANDARD_TUNING, 1, INDEX_HAND)).toEqual({
       anchorFret: 3,
       positions: [{ stringIndex: 2, fret: 3 }],
       presses: [{ stringIndex: 2, fret: 3, finger: 'Index' }]
     })
   })
 
+  it('presses with the finger the measured hand used, the hand anchored behind it', () => {
+    const ringHand: Record<string, HandPosition> = {
+      '2:3': { finger: 'Ring', knuckle: [0.2, 4], tips: [[0.15, 2]] }
+    }
+
+    const fingering = fingeringForNotes([41], STANDARD_TUNING, 1, ringHand)
+
+    expect(fingering.presses).toEqual([{ stringIndex: 2, fret: 3, finger: 'Ring' }])
+    expect(fingering.anchorFret).toBe(1)
+  })
+
   it('frets a power chord one finger per fret, each note on its own string', () => {
-    const fingering = fingeringForNotes([48, 41], STANDARD_TUNING, 1)
+    const fingering = fingeringForNotes([48, 41], STANDARD_TUNING, 1, INDEX_HAND)
 
     expect(fingering.anchorFret).toBe(3)
     expect(fingering.presses).toEqual([
@@ -62,7 +82,7 @@ describe('fingeringForNotes', () => {
   })
 
   it('lets a chord note ring open when its string is free', () => {
-    const { positions, presses } = fingeringForNotes([38, 45], STANDARD_TUNING, 1)
+    const { positions, presses } = fingeringForNotes([38, 45], STANDARD_TUNING, 1, INDEX_HAND)
 
     expect(positions).toEqual([
       { stringIndex: 2, fret: 0 },
@@ -72,7 +92,7 @@ describe('fingeringForNotes', () => {
   })
 
   it('stretches the pinky to a fret beyond its reach', () => {
-    const { presses } = fingeringForNotes([34, 48], STANDARD_TUNING, 1)
+    const { presses } = fingeringForNotes([34, 48], STANDARD_TUNING, 1, INDEX_HAND)
 
     expect(presses.map(({ finger }) => finger)).toEqual(['Index', 'Pinky'])
   })
@@ -148,4 +168,76 @@ describe('readAudioAccent', () => {
     // Assert
     expect(accent).toBe(0)
   })
+})
+
+describe('handPositionFor', () => {
+  const measured: Record<string, HandPosition> = {
+    '1:3': { finger: 'Ring', knuckle: [0.2, 3], tips: [[0.1, 1]] },
+    '1:7': { finger: 'Index', knuckle: [0.4, 3], tips: [[0.3, 1]] }
+  }
+
+  it('returns the measured hand for a measured note', () => {
+    expect(handPositionFor({ stringIndex: 1, fret: 3 }, measured)).toEqual(measured['1:3'])
+  })
+
+  it('slides the nearest measured hand on that string along to an unmeasured fret', () => {
+    const shift = fretDistanceFromNut(8, 1) - fretDistanceFromNut(7, 1)
+
+    const position = handPositionFor({ stringIndex: 1, fret: 8 }, measured)
+
+    expect(position.finger).toBe('Index')
+    expect(position.knuckle).toEqual([0.4 + shift, 3])
+    expect(position.tips).toEqual([[0.3 + shift, 1]])
+  })
+
+  it('moves a hand across from the nearest string when its own was never measured', () => {
+    expect(handPositionFor({ stringIndex: 3, fret: 3 }, measured).knuckle).toEqual([0.2, 5])
+  })
+})
+
+describe('HAND_POSITIONS', () => {
+  const lowNotes = [0, 1, 2, 3].flatMap((stringIndex) =>
+    [1, 2, 3, 4].map((fret) => `${stringIndex}:${fret}`)
+  )
+
+  it('has a measured or derived hand for every note from the first to the fourth fret', () => {
+    expect(lowNotes.filter((key) => !(key in HAND_POSITIONS))).toEqual([])
+  })
+
+  it('says where the hand of every one of those notes came from', () => {
+    expect(Object.keys(HAND_POSITION_SOURCES)).toEqual(lowNotes)
+  })
+
+  const derived = Object.entries(HAND_POSITION_SOURCES).flatMap(([key, source]) =>
+    source.kind === 'derived' ? [[key, source.from] as const] : []
+  )
+
+  it.each(derived)('derives %s from the measured hand of %s', (key, from) => {
+    const [stringIndex, fret] = key.split(':').map(Number)
+
+    const hand = handPositionFor({ stringIndex, fret }, { [from]: HAND_POSITIONS[from] })
+
+    expect(HAND_POSITION_SOURCES[from].kind).toBe('measured')
+    expect(HAND_POSITIONS[key].finger).toBe(hand.finger)
+    const points = ({ knuckle, tips }: HandPosition) => [knuckle, ...tips].flat()
+    points(HAND_POSITIONS[key]).forEach((value, index) =>
+      expect(value).toBeCloseTo(points(hand)[index])
+    )
+  })
+
+  it.each(Object.entries(HAND_POSITIONS))(
+    'puts the pressing fingertip of %s on it',
+    (key, hand) => {
+      const [stringIndex, fret] = key.split(':').map(Number)
+      const slot = ['Index', 'Middle', 'Ring', 'Pinky'].indexOf(hand.finger)
+
+      const [along, across] = hand.tips[slot]
+
+      expect(along).toBeGreaterThan(fretDistanceFromNut(fret - 1.6, 1))
+      expect(along).toBeLessThan(fretDistanceFromNut(fret + 0.6, 1))
+      // The finger presses with its last segment, so the tip hangs past the string, toward E.
+      expect(across).toBeGreaterThan(stringIndex - 1.6)
+      expect(across).toBeLessThan(stringIndex + 0.8)
+    }
+  )
 })

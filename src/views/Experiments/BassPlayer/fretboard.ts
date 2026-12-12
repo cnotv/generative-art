@@ -4,6 +4,8 @@ import type {
   Fingering,
   FretPosition,
   FrettingFinger,
+  HandPosition,
+  NeckPoint,
   SoundingBassNote
 } from './types'
 
@@ -55,31 +57,40 @@ const placeOnFreeString = (
 /**
  * How a bassist frets the notes sounding together. Each note goes on the highest free string
  * whose open note is not above it, which keeps the hand near the nut; a note below the tuning
- * is played on the lowest free string, open. The hand then plays one finger per fret: the index
- * sits on the lowest fretted note and the middle, ring and pinky take the next three frets.
- * Open strings need no finger, and the hand stays where it was when nothing is fretted.
+ * is played on the lowest free string, open. The lowest fretted note takes the finger the
+ * measured bassist pressed it with and the hand is anchored a fret per finger behind it; other
+ * notes take the finger their fret falls under. Open strings need no finger, and the hand stays
+ * where it was when nothing is fretted.
  * @param midiNotes - The notes sounding, in any order
  * @param openStringNotes - Each string's open MIDI note, lowest first
  * @param previousAnchorFret - Where the index finger was, kept when nothing is fretted
+ * @param measured - The measured hands, keyed `string:fret`
  * @returns The fret the index finger anchors on, every note's string and fret, and the presses
  */
 export const fingeringForNotes = (
   midiNotes: readonly number[],
   openStringNotes: readonly number[],
-  previousAnchorFret: number
+  previousAnchorFret: number,
+  measured: Record<string, HandPosition>
 ): Fingering => {
   const positions = midiNotes
     .toSorted((first, second) => first - second)
     .reduce<
       FretPosition[]
     >((placed, midiNote) => placeOnFreeString(placed, midiNote, openStringNotes), [])
-  const fretted = positions.filter((position) => position.fret > 0)
-  const anchorFret =
-    fretted.length > 0 ? Math.min(...fretted.map((position) => position.fret)) : previousAnchorFret
-  const presses = fretted.map((position) => ({
-    ...position,
-    finger: FRETTING_FINGERS[Math.min(FRETTING_FINGERS.length - 1, position.fret - anchorFret)]
-  }))
+  const lead = positions.find((position) => position.fret > 0)
+  if (!lead) return { anchorFret: previousAnchorFret, positions, presses: [] }
+  const leadSlot = FRETTING_FINGERS.indexOf(handPositionFor(lead, measured).finger)
+  const anchorFret = Math.max(1, lead.fret - leadSlot)
+  const presses = positions
+    .filter((position) => position.fret > 0)
+    .map((position) => {
+      const slot = position === lead ? leadSlot : position.fret - anchorFret
+      return {
+        ...position,
+        finger: FRETTING_FINGERS[Math.min(FRETTING_FINGERS.length - 1, Math.max(0, slot))]
+      }
+    })
   return { anchorFret, positions, presses }
 }
 
@@ -92,6 +103,39 @@ export const fingeringForNotes = (
  */
 export const fretDistanceFromNut = (fret: number, scaleLength: number): number =>
   scaleLength * (1 - 2 ** (-fret / SEMITONES_PER_OCTAVE))
+
+/**
+ * The measured hand for a note. A note never filmed borrows the hand of the nearest measured
+ * fret on the nearest measured string, slid along and across by the difference.
+ * @param position - The string and fret
+ * @param measured - The measured hands, keyed `string:fret`
+ * @returns The hand for that note
+ */
+export const handPositionFor = (
+  position: FretPosition,
+  measured: Record<string, HandPosition>
+): HandPosition => {
+  const [nearest] = Object.entries(measured)
+    .map(([key, hand]) => {
+      const [stringIndex, fret] = key.split(':').map(Number)
+      return { stringIndex, fret, hand }
+    })
+    .toSorted(
+      (first, second) =>
+        Math.abs(first.stringIndex - position.stringIndex) -
+          Math.abs(second.stringIndex - position.stringIndex) ||
+        Math.abs(first.fret - position.fret) - Math.abs(second.fret - position.fret)
+    )
+  const along = fretDistanceFromNut(position.fret, 1) - fretDistanceFromNut(nearest.fret, 1)
+  const across = position.stringIndex - nearest.stringIndex
+  if (along === 0 && across === 0) return nearest.hand
+  const slide = ([x, string]: NeckPoint): NeckPoint => [x + along, string + across]
+  return {
+    finger: nearest.hand.finger,
+    knuckle: slide(nearest.hand.knuckle),
+    tips: nearest.hand.tips.map(slide)
+  }
+}
 
 type StrudelHapShape = {
   value?: { note?: unknown; n?: unknown; s?: unknown }

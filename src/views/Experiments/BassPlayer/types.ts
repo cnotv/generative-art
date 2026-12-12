@@ -17,6 +17,39 @@ export type FrettingFinger = 'Index' | 'Middle' | 'Ring' | 'Pinky'
 /** A finger stopping a string at a fret. */
 export type FretPress = FretPosition & { finger: FrettingFinger }
 
+/** Any digit the arm solver can aim: the four fretting fingers and the thumb. */
+export type HandDigit = FrettingFinger | 'Thumb'
+
+/**
+ * A fingertip and where it should land, in the bass's own space. A lead with a knuckle point
+ * places the hand by that knuckle rather than by the tip.
+ */
+export type FingerTarget = { finger: HandDigit; point: THREE.Vector3; knuckle?: THREE.Vector3 }
+
+/** A point on the neck: distance from the nut as a share of the scale length, and the string. */
+export type NeckPoint = [number, number]
+
+/** Where a real bassist's fretting hand is while one note is held. */
+export type HandPosition = {
+  finger: FrettingFinger
+  /** The knuckle of the pressing finger. */
+  knuckle: NeckPoint
+  /** The four fingertips, index first. */
+  tips: NeckPoint[]
+}
+
+/** Where an entry of the measured hands came from, and how far it can be trusted. */
+export type HandPositionSource =
+  | {
+      kind: 'measured'
+      grade: 'A' | 'B' | 'C'
+      events: number
+      videos: number
+      fingerSource: 'landmarks' | 'landmarks+eye' | 'eye'
+      frame: { video: string; time: number }
+    }
+  | { kind: 'derived'; from: string; method: string }
+
 /** How the notes sounding together are fretted. */
 export type Fingering = {
   /** The fret the index finger sits on; the other fingers take the three above it. */
@@ -43,6 +76,20 @@ export type BassModel = {
    * @param target - Written with the point
    */
   fretPoint: (position: FretPosition, target: THREE.Vector3) => THREE.Vector3
+  /**
+   * Writes a measured neck point over the board, in the bass's own space.
+   * @param point - The distance from the nut and the string
+   * @param target - Written with the point
+   */
+  neckPoint: (point: NeckPoint, target: THREE.Vector3) => THREE.Vector3
+  /**
+   * Writes where a knuckle sits for a measured neck point. Off the board it keeps a real neck's
+   * distance from its string, since this bass's strings sit closer than a hand is wide.
+   * @param point - The knuckle, as measured
+   * @param stringIndex - The string the finger presses
+   * @param target - Written with the point
+   */
+  knucklePoint: (point: NeckPoint, stringIndex: number, target: THREE.Vector3) => THREE.Vector3
   /**
    * Writes where a string is plucked, over the pickup, in the bass's own space.
    * @param stringIndex - The string, from the lowest (0)

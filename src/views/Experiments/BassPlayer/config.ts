@@ -316,10 +316,10 @@ export const STRAP_SKIN_REACH = 0.1
 export const FRET_WRIST_OFFSET: CoordinateTuple = [-0.03, -0.1, -0.02]
 export const PLUCK_WRIST_OFFSET: CoordinateTuple = [0.04, 0.09, 0.05]
 /**
- * Where the fretting hand's lead knuckle sits relative to the note it presses, in the bass's unit:
- * below the neck's lower edge and a little in front of the board, so the fingers arch up over it.
+ * How far in front of the strings the pressing finger's knuckle sits, in the bass's unit, so the
+ * finger arches down onto its string. Along and across the neck the knuckle is measured.
  */
-export const FRET_KNUCKLE_OFFSET: CoordinateTuple = [0, -0.045, 0.02]
+export const FRET_KNUCKLE_HEIGHT = 0.014
 /** How far the wrist may drift from its first guess before the target counts as out of reach. */
 export const WRIST_OFFSET_LIMIT = 0.3
 /** Arm solve and fingertip measure rounds per frame; the wrist correction carries over frames. */
