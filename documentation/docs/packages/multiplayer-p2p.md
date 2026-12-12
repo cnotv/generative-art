@@ -252,13 +252,23 @@ When the acceptor receives `onRequest`, they should navigate to `request.gameRoo
 onRequest: (request, fromPeerId) => {
   if (userClicksAccept) {
     handle.acceptRequest(request, fromPeerId)
-    handle.stop()
     router.push(`?room=${request.gameRoomId}`)
   }
 }
 ```
 
-The requester stays in their room and keeps searching — additional players can join via the share link or the matchmaker.
+The requester stays in their room and keeps searching: additional players can join via the share link or the matchmaker.
+
+### Pitfalls
+
+| Pitfall                                                     | What happens                                                    | Do instead                                        |
+| ----------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------- |
+| `p2pJoin` of an id right after `p2pLeave` of it             | the room being torn down is handed back, and peers never appear | stay in the room; announce changes from inside it |
+| Registering `p2pOnPeerJoin` or `p2pOnPeerLeave` twice       | the second replaces the first                                   | register once and fan out yourself                |
+| Calling the function returned by `p2pOnData` to unsubscribe | nothing is removed                                              | leave the room, or ignore the data                |
+| Resending a captured profile later                          | a rename in between is undone for the others                    | read the profile at each send                     |
+
+Background: [Rooms, Matchmaking and Multiplayer Modes](../journey/lobby-multiplayer-modes.md).
 
 ---
 
