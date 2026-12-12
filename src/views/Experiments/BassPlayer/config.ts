@@ -385,6 +385,9 @@ export const SLAP_LIFT = 0.035
 export const SLAP_REBOUND_SECONDS = 0.12
 export const POP_LIFT = 0.03
 export const POP_SECONDS = 0.18
+/** How far the forearm turns the hand away after the thumb strikes, and into a pop, in radians. */
+export const SLAP_ROLL = 0.9
+export const POP_ROLL = 0.7
 /** A slap lands nearer the neck than a fingerstyle pluck, this far toward the nut. */
 export const SLAP_TOWARD_NECK = 0.05
 /** How quickly the fretting hand slides to a new fret, per second. */

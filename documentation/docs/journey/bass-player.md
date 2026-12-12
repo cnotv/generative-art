@@ -243,3 +243,7 @@ note of a beat or more rings and takes vibrato. A shorter one is stopped by both
 stay on the strings through the rest that follows. The two songs on the slap bass sound are
 slapped, the thumb on the low strings and an index pop on the high ones. Only the character
 changes; the music plays as written.
+
+A slap reads as a slap only when the forearm turns. Lifting the thumb straight off the string
+looked like a slow pluck, so the striking hand now rolls about its own length: turned in at the
+moment the thumb bumps the string, rolled away after it, and the other way round for a pop.

@@ -49,7 +49,7 @@ import { createHandAimer } from './handAim'
 import { createHeadNod } from './headNod'
 import { createLegBounce } from './legBounce'
 import { choosePluckSlot } from './plucking'
-import { isDamping, isLongNote, slapLift, slapStroke, vibratoOffset } from './technique'
+import { isDamping, isLongNote, slapLift, slapRoll, slapStroke, vibratoOffset } from './technique'
 import { buildStrap } from './strap'
 import { createWaitingPose } from './waitingPose'
 import type {
@@ -141,8 +141,9 @@ type HandSolver = {
   /**
    * @param lead - The finger whose tip the wrist is moved for
    * @param targets - Every finger to aim at its point, the lead included
+   * @param roll - How far to turn the hand about its own length, in radians
    */
-  place: (lead: FingerTarget, targets: readonly FingerTarget[]) => void
+  place: (lead: FingerTarget, targets: readonly FingerTarget[], roll?: number) => void
 }
 
 type HandSolverOptions = {
@@ -200,11 +201,17 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
     )
   }
 
-  /** Points the fingers' way on the bass, then rolls the hand until they curl the right way. */
-  const turnHand = (): void => {
+  /**
+   * Points the fingers' way on the bass, then rolls the hand until they curl the right way.
+   * @param roll - A further turn of the wrist, as a slap needs
+   */
+  const turnHand = (roll: number): void => {
     aimHand(
       desiredDirection.copy(handDirection).transformDirection(bass.group.matrixWorld),
-      desiredCurl.copy(curlDirection).transformDirection(bass.group.matrixWorld)
+      desiredCurl
+        .copy(curlDirection)
+        .applyAxisAngle(handDirection, roll)
+        .transformDirection(bass.group.matrixWorld)
     )
   }
 
@@ -216,7 +223,7 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
       chain.base.updateMatrixWorld(true)
     })
 
-  const place = (lead: FingerTarget, targets: readonly FingerTarget[]): void => {
+  const place = (lead: FingerTarget, targets: readonly FingerTarget[], roll = 0): void => {
     fingers.forEach((chain) => chain.base.quaternion.copy(chain.posedQuaternion))
     const leadChain = fingers.get(lead.finger)
     if (!leadChain) return
@@ -229,7 +236,7 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
       bass.group.localToWorld(wristWorld.copy(landingPoint).add(wristOffset))
       ikSolveTwoBoneChain(arm, wristWorld, poleWorld)
       arm.root.updateMatrixWorld(true)
-      turnHand()
+      turnHand(roll)
       bass.group.worldToLocal(landingJoint.getWorldPosition(tipLocal))
       wristOffset
         .add(tipLocal.subVectors(landingPoint, tipLocal))
@@ -388,7 +395,7 @@ export const createBassPlayerRig = (model: THREE.Object3D, bass: BassModel): Bas
     bass.pluckPoint(pluckedString, striker.point)
     striker.point.x += SLAP_TOWARD_NECK
     striker.point.z += isDamped ? 0 : slapLift(stroke, secondsSinceOnset)
-    pluckHand.place(striker, [striker])
+    pluckHand.place(striker, [striker], isDamped ? 0 : slapRoll(stroke, secondsSinceOnset))
   }
 
   const update = (

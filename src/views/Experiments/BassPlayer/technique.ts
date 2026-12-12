@@ -2,9 +2,11 @@ import {
   DAMP_FROM_PROGRESS,
   LONG_NOTE_CYCLES,
   POP_LIFT,
+  POP_ROLL,
   POP_SECONDS,
   SLAP_LIFT,
   SLAP_REBOUND_SECONDS,
+  SLAP_ROLL,
   SLAP_THUMB_STRINGS,
   VIBRATO_DELAY_SECONDS,
   VIBRATO_HERTZ,
@@ -58,3 +60,15 @@ export const slapLift = (stroke: SlapStroke, seconds: number): number =>
   stroke === 'thumb'
     ? SLAP_LIFT * Math.min(1, seconds / SLAP_REBOUND_SECONDS)
     : POP_LIFT * Math.sin(Math.PI * Math.min(1, seconds / POP_SECONDS))
+
+/**
+ * How far the forearm has turned the striking hand from its contact position. A slap is a wrist
+ * rotation: the thumb bumps the string and rolls away, and a pop turns the other way.
+ * @param stroke - Thumb slap or index pop
+ * @param seconds - Time since the note started
+ * @returns The roll about the hand's own length, in radians
+ */
+export const slapRoll = (stroke: SlapStroke, seconds: number): number =>
+  stroke === 'thumb'
+    ? (SLAP_ROLL * slapLift(stroke, seconds)) / SLAP_LIFT
+    : (-POP_ROLL * slapLift(stroke, seconds)) / POP_LIFT

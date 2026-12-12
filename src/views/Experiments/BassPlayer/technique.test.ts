@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isDamping, slapLift, slapStroke, vibratoOffset } from './technique'
+import { isDamping, slapLift, slapRoll, slapStroke, vibratoOffset } from './technique'
 
 const short = (progress: number) => ({ midiNote: 28, progress, cycles: 0.125 })
 const long = (progress: number) => ({ midiNote: 28, progress, cycles: 0.5 })
@@ -52,5 +52,17 @@ describe('slapLift', () => {
     expect(slapLift('pop', 0)).toBe(0)
     expect(slapLift('pop', 0.1)).toBeGreaterThan(0)
     expect(slapLift('pop', 1)).toBeCloseTo(0)
+  })
+})
+
+describe('slapRoll', () => {
+  it('has the wrist turned in at the strike and rolled away after it', () => {
+    expect(slapRoll('thumb', 0)).toBe(0)
+    expect(Math.abs(slapRoll('thumb', 1))).toBeGreaterThan(0.5)
+  })
+
+  it('turns the wrist the other way to pop, then brings it back', () => {
+    expect(Math.sign(slapRoll('pop', 0.1))).toBe(-Math.sign(slapRoll('thumb', 0.1)))
+    expect(slapRoll('pop', 1)).toBeCloseTo(0)
   })
 })
