@@ -254,3 +254,10 @@ Each finger starts hooked and is turned from the knuckle so its tip reaches the 
 shortest turn that does this says nothing about which way the hook ends up facing, so a finger
 could arch sideways and read as twisted. Every fretting finger is now rolled about its own
 knuckle to tip line until the middle joint arches out from the fretboard, which moves no tip.
+
+## The plucking arm came through the body, and the neck floated
+
+The right elbow was hinted behind the player, so the forearm ran from behind the bass to a wrist
+in front of it, straight through the upper edge of the body. The hint now sits in front, which
+keeps the whole forearm over the face of the bass. The neck also started a little beyond the
+pocket cut for it in the body, leaving a slot to see through; it now reaches into the body.

@@ -154,7 +154,7 @@ export const BASS_LENGTH_TO_HEIGHT = 0.5
 export const BASS_DIMENSIONS = {
   bodyThickness: 0.045,
   bodyBevel: 0.008,
-  neckStart: 0.12,
+  neckStart: 0.09,
   nutX: 0.84,
   bridgeX: -0.12,
   neckWidth: 0.042,
@@ -395,7 +395,7 @@ export const FRET_HAND_SPEED = 14
 
 /** Elbow hints, in character heights from the character's own position. */
 export const LEFT_ELBOW_POLE: CoordinateTuple = [0.35, 0.55, -0.25]
-export const RIGHT_ELBOW_POLE: CoordinateTuple = [-0.35, 0.55, -0.1]
+export const RIGHT_ELBOW_POLE: CoordinateTuple = [-0.6, 0.3, 0.45]
 
 /**
  * The character's fingers read long against the bass's neck, so every finger joint is pulled this

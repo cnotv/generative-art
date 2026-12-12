@@ -49,3 +49,18 @@ describe('buildBassModel strings', () => {
     expect(unmatched).toHaveLength(2)
   })
 })
+
+describe('neck joint', () => {
+  it('has no gap to see through between the body and the neck', () => {
+    const { group } = buildBassModel()
+    group.updateMatrixWorld(true)
+    const front = new THREE.Vector3(0, 0, -1)
+
+    const open = Array.from({ length: 30 }, (_, index) => 0.09 + index * 0.002).filter((x) => {
+      const raycaster = new THREE.Raycaster(new THREE.Vector3(x, 0, 1), front)
+      return raycaster.intersectObject(group, true).length === 0
+    })
+
+    expect(open).toEqual([])
+  })
+})
