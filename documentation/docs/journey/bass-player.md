@@ -247,3 +247,10 @@ changes; the music plays as written.
 A slap reads as a slap only when the forearm turns. Lifting the thumb straight off the string
 looked like a slow pluck, so the striking hand now rolls about its own length: turned in at the
 moment the thumb bumps the string, rolled away after it, and the other way round for a pop.
+
+## A curled finger aimed by its knuckle can come out twisted
+
+Each finger starts hooked and is turned from the knuckle so its tip reaches the string. The
+shortest turn that does this says nothing about which way the hook ends up facing, so a finger
+could arch sideways and read as twisted. Every fretting finger is now rolled about its own
+knuckle to tip line until the middle joint arches out from the fretboard, which moves no tip.

@@ -45,7 +45,7 @@ import {
 import { fingeringForNotes } from './fretboard'
 import { HAND_POSITIONS } from './handPositions'
 import { createFretHandShape, reachableKnuckle } from './fretHandShape'
-import { createHandAimer } from './handAim'
+import { createHandAimer, squareFingerBend } from './handAim'
 import { createHeadNod } from './headNod'
 import { createLegBounce } from './legBounce'
 import { choosePluckSlot } from './plucking'
@@ -63,6 +63,7 @@ import type {
 
 const X_AXIS = new THREE.Vector3(1, 0, 0)
 const FINGER_NAMES: FrettingFinger[] = ['Index', 'Middle', 'Ring', 'Pinky']
+const FRONT_AXIS = new THREE.Vector3(0, 0, 1)
 const HAND_DIGITS: HandDigit[] = [...FINGER_NAMES, 'Thumb']
 /** The thumb sits behind the middle finger, one fret above the anchor. */
 const THUMB_FRET_SLOT = 1
@@ -187,6 +188,7 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
   const tipLocal = new THREE.Vector3()
   const landingPoint = new THREE.Vector3()
   const scaleWorld = new THREE.Vector3()
+  const archDirection = new THREE.Vector3()
 
   /**
    * How far the posed finger spans from knuckle to tip.
@@ -220,6 +222,15 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
       const chain = fingers.get(finger)
       if (!chain) return
       ikSolveOneBoneAim(chain.base, chain.tip, bass.group.localToWorld(pointWorld.copy(point)))
+      // Fretting fingers arch away from the fretboard, the bass's own front.
+      if (side === 'Left' && finger !== 'Thumb') {
+        chain.base.updateMatrixWorld(true)
+        squareFingerBend(
+          chain.base,
+          chain.tip,
+          archDirection.copy(FRONT_AXIS).transformDirection(bass.group.matrixWorld)
+        )
+      }
       chain.base.updateMatrixWorld(true)
     })
 
