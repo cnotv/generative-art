@@ -17,7 +17,7 @@ import {
   THUMB_BEHIND_NECK
 } from './config'
 import { fretDistanceFromNut } from './fretboard'
-import type { BassModel, FretPosition } from './types'
+import type { BassModel, FretPosition, NeckPoint } from './types'
 
 const OUTLINE_SMOOTH_POINTS = 120
 const BEVEL_SEGMENTS = 3
@@ -27,6 +27,16 @@ const ROUND_SEGMENTS = 16
 const PICKUP_WIDTH_TO_NECK = 1.3
 const BRIDGE_WIDTH_TO_NECK = 1.25
 const BRIDGE_LENGTH = 0.05
+const SADDLE_LENGTH = 0.007
+const SADDLE_WIDTH_TO_SPACING = 0.7
+/** How far behind its saddle each string is anchored, and how high above the body. */
+const ANCHOR_DISTANCE = 0.034
+const ANCHOR_HEIGHT = 0.007
+/** Where on a tuner post the string winds, as a share of the post's height. */
+const WINDING_HEIGHT_TO_POST = 0.8
+const NUT_LENGTH = 0.006
+/** A real bass's string spacing as a share of its scale length, the unit hands were measured in. */
+const REAL_STRING_PITCH = 0.022
 const PLATE_THICKNESS = 0.003
 const KNOB_RADIUS_TO_PLATE = 0.32
 const KNOB_HEIGHT = 0.012
@@ -67,6 +77,8 @@ const scaleLength = nutX - bridgeX
 const frontZ = bodyThickness / 2
 const fretboardTopZ = frontZ + fretboardThickness
 const stringZ = fretboardTopZ + stringHeight
+const anchorZ = frontZ + ANCHOR_HEIGHT
+const Y_AXIS = new THREE.Vector3(0, 1, 0)
 
 const stringY = (stringIndex: number): number =>
   ((STRING_COUNT - 1) / 2 - stringIndex) * stringSpacing
@@ -162,22 +174,91 @@ const buildInlays = (): THREE.InstancedMesh => {
   return inlays
 }
 
-const buildStrings = (): THREE.Mesh[] =>
-  Array.from({ length: STRING_COUNT }, (_, stringIndex) => {
-    const geometry = new THREE.CylinderGeometry(
-      stringRadius,
-      stringRadius,
-      scaleLength,
-      STRING_SEGMENTS
+/**
+ * A straight piece of string between two points, in the bass's unit.
+ * @param from - One end
+ * @param to - The other end
+ * @param material - The string's material, shared by all its pieces
+ * @param name - What the piece is called in the scene
+ * @returns The piece
+ */
+const stringPiece = (
+  from: THREE.Vector3,
+  to: THREE.Vector3,
+  material: THREE.Material,
+  name: string
+): THREE.Mesh => {
+  const span = to.clone().sub(from)
+  const piece = new THREE.Mesh(
+    new THREE.CylinderGeometry(stringRadius, stringRadius, span.length(), STRING_SEGMENTS),
+    material
+  )
+  piece.position.copy(from).addScaledVector(span, 0.5)
+  piece.quaternion.setFromUnitVectors(Y_AXIS, span.normalize())
+  piece.name = name
+  return piece
+}
+
+/**
+ * Each string from its anchor on the bridge plate, up over its saddle, along the neck, over the
+ * nut and down to its tuner post, the lowest string to the tuner nearest the nut. The three
+ * pieces of a string share one material, so lighting the string lights all of it.
+ * @returns The sounding length of every string, and the pieces beyond the saddle and the nut
+ */
+const buildStrings = (): { sounding: THREE.Mesh[]; ends: THREE.Mesh[] } => {
+  const strings = Array.from({ length: STRING_COUNT }, (_, stringIndex) => {
+    const material = new THREE.MeshBasicMaterial({ color: BASS_COLORS.string })
+    const saddle = new THREE.Vector3(bridgeX, stringY(stringIndex), stringZ)
+    const nut = new THREE.Vector3(nutX, stringY(stringIndex), stringZ)
+    const anchor = new THREE.Vector3(bridgeX - ANCHOR_DISTANCE, stringY(stringIndex), anchorZ)
+    const post = new THREE.Vector3(
+      nutX + BASS_TUNER_X[stringIndex],
+      BASS_TUNER_Y,
+      frontZ + TUNER_POST_HEIGHT * WINDING_HEIGHT_TO_POST
     )
-    geometry.rotateZ(Math.PI / 2)
-    const string = new THREE.Mesh(
-      geometry,
-      new THREE.MeshBasicMaterial({ color: BASS_COLORS.string })
-    )
-    string.position.set((nutX + bridgeX) / 2, stringY(stringIndex), stringZ)
-    return string
+    return {
+      sounding: stringPiece(saddle, nut, material, `string-${stringIndex}-sounding`),
+      ends: [
+        stringPiece(anchor, saddle, material, `string-${stringIndex}-bridge`),
+        stringPiece(nut, post, material, `string-${stringIndex}-head`)
+      ]
+    }
   })
+  return {
+    sounding: strings.map((string) => string.sounding),
+    ends: strings.flatMap((string) => string.ends)
+  }
+}
+
+/**
+ * A chrome bridge: a plate screwed to the body, a saddle under each string at the end of the
+ * scale, and the raised tail the strings are anchored through.
+ * @param chrome - The bridge's finish
+ * @returns The plate, the saddles and the tail
+ */
+const buildBridge = (chrome: THREE.Material): THREE.Mesh[] => {
+  const width = neckWidth * BRIDGE_WIDTH_TO_NECK
+  const saddleHeight = stringZ - stringRadius - frontZ - PLATE_THICKNESS
+  return [
+    boxAt(
+      [BRIDGE_LENGTH, width, PLATE_THICKNESS],
+      [bridgeX - BRIDGE_LENGTH / 2 + SADDLE_LENGTH, 0, frontZ + PLATE_THICKNESS / 2],
+      chrome
+    ),
+    ...Array.from({ length: STRING_COUNT }, (_, stringIndex) =>
+      boxAt(
+        [SADDLE_LENGTH, stringSpacing * SADDLE_WIDTH_TO_SPACING, saddleHeight],
+        [bridgeX, stringY(stringIndex), frontZ + PLATE_THICKNESS + saddleHeight / 2],
+        chrome
+      )
+    ),
+    boxAt(
+      [SADDLE_LENGTH, width, anchorZ - frontZ + stringRadius],
+      [bridgeX - ANCHOR_DISTANCE, 0, (anchorZ + stringRadius + frontZ) / 2],
+      chrome
+    )
+  ]
+}
 
 const placeInstances = (
   mesh: THREE.InstancedMesh,
@@ -276,7 +357,7 @@ const buildControlPlate = (chrome: THREE.Material): THREE.Group => {
  * Builds a four string offset waist jazz bass from primitives: a clearcoated body with rounded
  * edges, a maple neck and its fretboard with dot inlays and frets at their equal tempered places,
  * a flared headstock with four tuners in a row, two single coil pickups, a chrome bridge and
- * control plate, and the strings. It is one unit long from the body's centre to the headstock
+ * control plate, and the strings strung from the bridge to the tuners. It is one unit long from the body's centre to the headstock
  * tip, so the caller sizes it to the player.
  * @returns The bass, and the points on it a fretting and a plucking hand reach for
  */
@@ -295,6 +376,7 @@ export const buildBassModel = (): BassModel => {
     )
 
   const strings = buildStrings()
+  const nutHeight = stringZ - stringRadius - frontZ
   group.add(
     slabFromOutline(
       BASS_BODY_OUTLINE,
@@ -321,15 +403,17 @@ export const buildBassModel = (): BassModel => {
     pickup(neckPickupX),
     pickup(bridgePickupX),
     boxAt(
-      [BRIDGE_LENGTH, neckWidth * BRIDGE_WIDTH_TO_NECK, stringHeight],
-      [bridgeX - BRIDGE_LENGTH / 2, 0, frontZ + stringHeight / 2],
-      neckFinish
+      [NUT_LENGTH, neckWidth, nutHeight],
+      [nutX, 0, frontZ + nutHeight / 2],
+      matte(BASS_COLORS.inlay)
     ),
+    ...buildBridge(chrome),
     buildControlPlate(chrome),
     buildFrets(chrome),
     buildInlays(),
     ...buildTuners(chrome),
-    ...strings
+    ...strings.sounding,
+    ...strings.ends
   )
 
   const fretPoint = (position: FretPosition, target: THREE.Vector3): THREE.Vector3 => {
@@ -340,6 +424,20 @@ export const buildBassModel = (): BassModel => {
       stringZ
     )
   }
+  const neckPoint = ([along, string]: NeckPoint, target: THREE.Vector3): THREE.Vector3 =>
+    target.set(nutX - along * scaleLength, stringY(string), stringZ)
+
+  const knucklePoint = (
+    [along, string]: NeckPoint,
+    stringIndex: number,
+    target: THREE.Vector3
+  ): THREE.Vector3 =>
+    target.set(
+      nutX - along * scaleLength,
+      stringY(stringIndex) - (string - stringIndex) * REAL_STRING_PITCH * scaleLength,
+      stringZ
+    )
+
   const pluckPoint = (stringIndex: number, target: THREE.Vector3): THREE.Vector3 =>
     target.set(pluckX, stringY(stringIndex), stringZ)
 
@@ -352,5 +450,14 @@ export const buildBassModel = (): BassModel => {
     )
   }
 
-  return { group, strings, fretPoint, pluckPoint, thumbPoint, dispose: () => disposeObject(group) }
+  return {
+    group,
+    strings: strings.sounding,
+    fretPoint,
+    neckPoint,
+    knucklePoint,
+    pluckPoint,
+    thumbPoint,
+    dispose: () => disposeObject(group)
+  }
 }

@@ -7,7 +7,7 @@ sidebar_position: 133
 :::note Source files
 
 `src/views/Experiments/BassPlayer/BassPlayer.vue`, `bassPlayerRig.ts`, `bassModel.ts`,
-`fretboard.ts`, `config.ts`, `types.ts`.
+`fretboard.ts`, `handPositions.ts`, `config.ts`, `types.ts`.
 
 :::
 
@@ -65,6 +65,30 @@ whole hand spans the four frets it would really cover. Open strings need no fing
 
 The plucking hand alternates index and middle, one note each. The plucking fingertip sweeps
 across its string at the start of the note and comes to rest past it, toward the thumb.
+
+## Hands measured from video
+
+The fingering above is a textbook rule, so where it can the view borrows a real bassist's hand
+instead. Hand landmarks were read from seventeen videos of bass lines with an on screen tab, and
+for each note from the first to the fourth fret one real frame was chosen: the most central one of
+the largest group of similar note events. Frames are never averaged across videos, because every
+camera sees the fingers shifted across the neck by its own parallax, and an average would mix
+those shifts into a hand nobody held. The first ten videos barely played the high notes of the D
+and G strings, so some were borrowed from a neighbour. Reading only the tabs of many more videos
+first is cheap, and picked out the seven worth tracking; every note now has its own frame.
+
+Which finger presses is the weak link. Along the neck the four fingertips are only a fraction of a
+fret apart, and seen from the back of the hand one finger often hides another, so the landmark
+model draws two fingertips on one finger. A blind check against the images, in which the viewer
+knows the target but not the finger the model chose, confirmed a finger on six of the sixteen
+notes; on most frames the honest answer was that it cannot be told. Four notes earned the middle
+of three confidence grades and the rest the lowest. More events made the hand position steadier
+but did little for the finger, which needs a second camera angle rather than more footage.
+
+Because each note comes from its own camera and frame, neighbouring notes need not agree. On the
+E string the knuckle moves about two string widths across the neck between the second and third
+fret, which no player does. It is left as measured rather than smoothed. Each entry carries its
+grade, event count and source frame, so a better recording can replace it note by note.
 
 ## Fingers that read
 
@@ -204,3 +228,10 @@ the two fought over every pixel, a checker that flickered as the lamp turned and
 on a phone's shallower depth buffer. The beam also fades in just past the lens: at a cone's tip every side
 meets in one point, and fading each side by how squarely it faces the viewer turned that point
 into a fan of stripes that wheeled round as the lamp moved, so the beam starts a little below it.
+
+## A measured knuckle is out of a shorter finger's reach
+
+The measured hand places the knuckle, and the fingertip aims from there. The avatar's fingers are
+shortened, so from where the real bassist held their knuckle the avatar's tip stopped up to three
+strings short. The knuckle now slides along its line to the fingertip until the finger spans the
+gap exactly: the direction of the measured hand is kept and the press lands on its string.
