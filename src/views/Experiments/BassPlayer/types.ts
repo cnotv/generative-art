@@ -29,7 +29,13 @@ export type HandDigit = FrettingFinger | 'Thumb'
  * A fingertip and where it should land, in the bass's own space. A lead with a knuckle point
  * places the hand by that knuckle rather than by the tip.
  */
-export type FingerTarget = { finger: HandDigit; point: THREE.Vector3; knuckle?: THREE.Vector3 }
+export type FingerTarget = {
+  finger: HandDigit
+  point: THREE.Vector3
+  knuckle?: THREE.Vector3
+  /** A fretting finger with no string of its own to hold, which follows the pressing one. */
+  isResting?: boolean
+}
 
 /** How the fretting hand touches the strings this frame. */
 export type FretTouch = { isDamped?: boolean; vibrato?: number }

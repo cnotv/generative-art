@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { squareFingerBend } from './handAim'
+import { parallelTip, squareFingerBend } from './handAim'
 
 /** A finger along x whose middle joint bulges toward the given side, under a turned hand. */
 const bentFinger = (side: THREE.Vector3) => {
@@ -33,5 +33,19 @@ describe('squareFingerBend', () => {
     expect(joint.z).toBeCloseTo(0.3)
     expect(joint.y).toBeCloseTo(0)
     expect(tip.getWorldPosition(new THREE.Vector3()).distanceTo(tipBefore)).toBeLessThan(1e-6)
+  })
+})
+
+describe('parallelTip', () => {
+  it('keeps resting fingers as far apart as their knuckles, never crossing', () => {
+    const lead = { knuckle: new THREE.Vector3(1, -1, 0), tip: new THREE.Vector3(1.3, 0, 0) }
+    const knuckles = [0.8, 0.6, 0.4].map((x) => new THREE.Vector3(x, -1.1, 0))
+
+    const tips = knuckles.map((knuckle) =>
+      parallelTip(knuckle, lead.knuckle, lead.tip, new THREE.Vector3())
+    )
+
+    expect(tips.map(({ x }) => Number(x.toFixed(2)))).toEqual([1.1, 0.9, 0.7])
+    expect(tips.map(({ y }) => Number(y.toFixed(2)))).toEqual([-0.1, -0.1, -0.1])
   })
 })

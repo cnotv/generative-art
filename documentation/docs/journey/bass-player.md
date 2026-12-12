@@ -261,3 +261,10 @@ The right elbow was hinted behind the player, so the forearm ran from behind the
 in front of it, straight through the upper edge of the body. The hint now sits in front, which
 keeps the whole forearm over the face of the bass. The neck also started a little beyond the
 pocket cut for it in the body, leaving a slot to see through; it now reaches into the body.
+
+## Resting fingers follow the pressing one
+
+Aiming each idle finger at its own measured spot made the hand look broken: the spots were read
+from a flat camera view, so they drifted apart, crossed, or pulled the little finger inward.
+Only the pressing finger and its knuckle now come from the measurement. The others point the
+same way from their own knuckles, which keeps them as far apart as the hand holds them.

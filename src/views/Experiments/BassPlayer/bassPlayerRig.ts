@@ -45,7 +45,7 @@ import {
 import { fingeringForNotes } from './fretboard'
 import { HAND_POSITIONS } from './handPositions'
 import { createFretHandShape, reachableKnuckle } from './fretHandShape'
-import { createHandAimer, squareFingerBend } from './handAim'
+import { createHandAimer, parallelTip, squareFingerBend } from './handAim'
 import { createHeadNod } from './headNod'
 import { createLegBounce } from './legBounce'
 import { choosePluckSlot } from './plucking'
@@ -188,6 +188,8 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
   const tipLocal = new THREE.Vector3()
   const landingPoint = new THREE.Vector3()
   const scaleWorld = new THREE.Vector3()
+  const leadKnuckle = new THREE.Vector3()
+  const restKnuckle = new THREE.Vector3()
   const archDirection = new THREE.Vector3()
 
   /**
@@ -217,11 +219,28 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
     )
   }
 
-  const aimFingers = (targets: readonly FingerTarget[]): void =>
-    targets.forEach(({ finger, point }) => {
+  /**
+   * A knuckle's place in the bass's own space.
+   * @param chain - The finger
+   * @param target - Receives the position
+   * @returns The target
+   */
+  const knuckleOf = ({ base }: { base: THREE.Bone }, target: THREE.Vector3): THREE.Vector3 =>
+    bass.group.worldToLocal(base.getWorldPosition(target))
+
+  const aimFingers = (lead: FingerTarget, targets: readonly FingerTarget[]): void => {
+    const leadChain = fingers.get(lead.finger)
+    if (leadChain) knuckleOf(leadChain, leadKnuckle)
+    targets.forEach(({ finger, point, isResting }) => {
       const chain = fingers.get(finger)
       if (!chain) return
-      ikSolveOneBoneAim(chain.base, chain.tip, bass.group.localToWorld(pointWorld.copy(point)))
+      pointWorld.copy(point)
+      // The pressing finger stands in the list as the lead itself, never as a resting one.
+      if (isResting && finger !== lead.finger) {
+        parallelTip(knuckleOf(chain, restKnuckle), leadKnuckle, lead.point, pointWorld)
+        pointWorld.z = point.z
+      }
+      ikSolveOneBoneAim(chain.base, chain.tip, bass.group.localToWorld(pointWorld))
       // Fretting fingers arch away from the fretboard, the bass's own front.
       if (side === 'Left' && finger !== 'Thumb') {
         chain.base.updateMatrixWorld(true)
@@ -233,6 +252,7 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
       }
       chain.base.updateMatrixWorld(true)
     })
+  }
 
   const place = (lead: FingerTarget, targets: readonly FingerTarget[], roll = 0): void => {
     fingers.forEach((chain) => chain.base.quaternion.copy(chain.posedQuaternion))
@@ -255,7 +275,7 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
     })
     // Aimed only once the wrist has settled: aiming inside the rounds would let the finger
     // absorb the whole miss and leave the wrist wherever it started.
-    aimFingers(targets)
+    aimFingers(lead, targets)
   }
 
   return { place }

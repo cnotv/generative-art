@@ -114,6 +114,7 @@ export const createFretHandShape = (bass: BassModel): FretHandShape => {
         else goal.setZ(goal.z + FRET_REST_LIFT)
       }
       target.point.lerp(goal, fingerEase)
+      target.isResting = !press
     })
 
     lead.finger = hand.finger
