@@ -14,6 +14,7 @@ import type {
   FingerTarget,
   Fingering,
   FretPosition,
+  FretTouch,
   FrettingFinger,
   SoundingBassNote
 } from './types'
@@ -48,8 +49,14 @@ export type FretHandShape = {
    * @param fingering - How the sounding notes are fretted
    * @param note - The lowest bass note sounding, if any
    * @param delta - Seconds since the last frame
+   * @param touch - Whether the hand is damping, and how far vibrato bends the string
    */
-  update: (fingering: Fingering, note: SoundingBassNote | undefined, delta: number) => void
+  update: (
+    fingering: Fingering,
+    note: SoundingBassNote | undefined,
+    delta: number,
+    touch?: FretTouch
+  ) => void
 }
 
 /**
@@ -75,18 +82,22 @@ export const createFretHandShape = (bass: BassModel): FretHandShape => {
   }
   const goals = FINGER_NAMES.map(() => new THREE.Vector3())
   const knuckleGoal = new THREE.Vector3()
+  const dampGoal = new THREE.Vector3()
 
   const update = (
     fingering: Fingering,
     note: SoundingBassNote | undefined,
-    delta: number
+    delta: number,
+    { isDamped = false, vibrato = 0 }: FretTouch = {}
   ): void => {
     const [leadPress] = fingering.presses
     if (leadPress && leadPress !== heldNote) {
       heldNote = leadPress
       hand = handPositionFor(heldNote, HAND_POSITIONS)
     }
-    const pressLift = note ? FRET_PRESS_LIFT * fretPressLift(note.progress) : FRET_PRESS_LIFT
+    const releaseLift = note ? FRET_PRESS_LIFT * fretPressLift(note.progress) : FRET_PRESS_LIFT
+    // A damping hand stays on the strings instead of coming off them.
+    const pressLift = isDamped ? 0 : releaseLift
     const fingerEase = 1 - Math.exp(-FRET_FINGER_SPEED * delta)
     const handEase = 1 - Math.exp(-FRET_HAND_SPEED * delta)
 
@@ -96,9 +107,11 @@ export const createFretHandShape = (bass: BassModel): FretHandShape => {
       if (press) {
         bass.fretPoint(press, goal)
         goal.setZ(goal.z + pressLift)
+        goal.setY(goal.y + vibrato)
       } else {
         bass.neckPoint(hand.tips[slot], goal)
-        goal.setZ(goal.z + FRET_REST_LIFT)
+        if (isDamped) goal.setY(bass.fretPoint(heldNote, dampGoal).y)
+        else goal.setZ(goal.z + FRET_REST_LIFT)
       }
       target.point.lerp(goal, fingerEase)
     })
@@ -107,6 +120,7 @@ export const createFretHandShape = (bass: BassModel): FretHandShape => {
     lead.point.lerp(goals[FINGER_NAMES.indexOf(hand.finger)], handEase)
     bass.knucklePoint(hand.knuckle, heldNote.stringIndex, knuckleGoal)
     knuckleGoal.setZ(knuckleGoal.z + FRET_KNUCKLE_HEIGHT)
+    knuckleGoal.setY(knuckleGoal.y + vibrato)
     knuckle.lerp(knuckleGoal, handEase)
   }
 

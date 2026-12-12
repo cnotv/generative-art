@@ -111,7 +111,7 @@ describe('readSoundingBassNotes', () => {
 
   it('keeps only the song bass sound, with its progress through the note', () => {
     expect(readSoundingBassNotes([bassHap, guitarHap, null], 1.25, 'fuzzbass')).toEqual([
-      { midiNote: 38, progress: 0.5 }
+      { midiNote: 38, progress: 0.5, cycles: 0.5 }
     ])
   })
 })
