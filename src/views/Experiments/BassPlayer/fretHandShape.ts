@@ -2,6 +2,9 @@ import * as THREE from 'three'
 import {
   FRET_FINGER_SPEED,
   FRET_HAND_SPEED,
+  FRET_IDLE_LIFT,
+  FRET_IDLE_WEIGHTS,
+  FRET_NUT_STEP,
   FRET_KNUCKLE_HEIGHT,
   FRET_PRESS_LIFT,
   FRET_REST_LIFT
@@ -72,7 +75,10 @@ export const createFretHandShape = (bass: BassModel): FretHandShape => {
   let hand = handPositionFor(heldNote, HAND_POSITIONS)
   const fingers: FingerTarget[] = FINGER_NAMES.map((finger, slot) => ({
     finger,
-    point: bass.neckPoint(hand.tips[slot], new THREE.Vector3())
+    point: bass.fretPoint(
+      { stringIndex: heldNote.stringIndex, fret: slot + 1 },
+      new THREE.Vector3()
+    )
   }))
   const knuckle = bass.knucklePoint(hand.knuckle, heldNote.stringIndex, new THREE.Vector3())
   const lead: FingerTarget = {
@@ -82,7 +88,6 @@ export const createFretHandShape = (bass: BassModel): FretHandShape => {
   }
   const goals = FINGER_NAMES.map(() => new THREE.Vector3())
   const knuckleGoal = new THREE.Vector3()
-  const dampGoal = new THREE.Vector3()
 
   const update = (
     fingering: Fingering,
@@ -101,6 +106,10 @@ export const createFretHandShape = (bass: BassModel): FretHandShape => {
     const fingerEase = 1 - Math.exp(-FRET_FINGER_SPEED * delta)
     const handEase = 1 - Math.exp(-FRET_HAND_SPEED * delta)
 
+    const leadSlot = FINGER_NAMES.indexOf(hand.finger)
+    // Fingers not pressing come off the strings as the note goes down and settle as it lets go.
+    const idleLift = isDamped ? 0 : FRET_IDLE_LIFT * (1 - releaseLift / FRET_PRESS_LIFT)
+
     fingers.forEach((target, slot) => {
       const goal = goals[slot]
       const press = fingering.presses.find(({ finger }) => finger === target.finger)
@@ -109,16 +118,19 @@ export const createFretHandShape = (bass: BassModel): FretHandShape => {
         goal.setZ(goal.z + pressLift)
         goal.setY(goal.y + vibrato)
       } else {
-        bass.neckPoint(hand.tips[slot], goal)
-        if (isDamped) goal.setY(bass.fretPoint(heldNote, dampGoal).y)
-        else goal.setZ(goal.z + FRET_REST_LIFT)
+        const fret = Math.max(1, heldNote.fret + slot - leadSlot)
+        bass.fretPoint({ stringIndex: heldNote.stringIndex, fret }, goal)
+        // A finger short of the nut has no fret of its own, so it stays apart by a step.
+        goal.x += Math.max(0, 1 - (heldNote.fret + slot - leadSlot)) * FRET_NUT_STEP
+        goal.y -= idleLift * (FRET_IDLE_WEIGHTS[slot] ?? 1)
+        if (!isDamped) goal.z += FRET_REST_LIFT
       }
       target.point.lerp(goal, fingerEase)
       target.isResting = !press
     })
 
     lead.finger = hand.finger
-    lead.point.lerp(goals[FINGER_NAMES.indexOf(hand.finger)], handEase)
+    lead.point.lerp(goals[leadSlot], handEase)
     bass.knucklePoint(hand.knuckle, heldNote.stringIndex, knuckleGoal)
     knuckleGoal.setZ(knuckleGoal.z + FRET_KNUCKLE_HEIGHT)
     knuckleGoal.setY(knuckleGoal.y + vibrato)

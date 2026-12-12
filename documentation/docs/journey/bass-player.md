@@ -268,3 +268,7 @@ Aiming each idle finger at its own measured spot made the hand look broken: the 
 from a flat camera view, so they drifted apart, crossed, or pulled the little finger inward.
 Only the pressing finger and its knuckle now come from the measurement. The others point the
 same way from their own knuckles, which keeps them as far apart as the hand holds them.
+
+Fully parallel fingers then read as a closed, frozen hand. The resting tips now lean part of the
+way toward a fret each, which keeps them in order while opening the hand, and they curl away
+from the string as another finger presses, the little finger most, then settle as it lets go.

@@ -34,20 +34,26 @@ describe('createFretHandShape', () => {
     expect(shape.lead.point.distanceTo(expected)).toBeLessThan(1e-3)
   })
 
-  it('rests the idle fingertips where the measured bassist held them', () => {
+  it('spreads the resting fingers one to a fret, in order along the neck', () => {
     const bass = buildBassModel()
     const shape = createFretHandShape(bass)
-    const hand = handPositionFor({ stringIndex: 1, fret: 3 }, HAND_POSITIONS)
 
     shape.update(pressing(1, 3), { midiNote: 0, progress: 0.5, cycles: 1 }, SETTLE_SECONDS)
 
-    shape.fingers
-      .filter(({ finger }) => finger !== hand.finger)
-      .forEach(({ finger, point }) => {
-        const slot = ['Index', 'Middle', 'Ring', 'Pinky'].indexOf(finger)
-        const resting = bass.neckPoint(hand.tips[slot], new THREE.Vector3())
-        expect(Math.hypot(point.x - resting.x, point.y - resting.y)).toBeLessThan(1e-3)
-      })
+    const along = shape.fingers.map(({ point }) => point.x)
+    expect(along).toEqual([...along].sort((first, second) => second - first))
+    expect(new Set(along.map((x) => x.toFixed(3))).size).toBe(4)
+  })
+
+  it('pulls the resting fingers off the strings while a note is held, and lets them settle', () => {
+    const bass = buildBassModel()
+    const shape = createFretHandShape(bass)
+    const restingY = (progress: number): number => {
+      shape.update(pressing(1, 3), { midiNote: 0, progress, cycles: 1 }, SETTLE_SECONDS)
+      return shape.fingers.find(({ isResting }) => isResting)!.point.y
+    }
+
+    expect(restingY(0.5)).toBeLessThan(restingY(0))
   })
 
   it('bends the pressed string with the vibrato', () => {

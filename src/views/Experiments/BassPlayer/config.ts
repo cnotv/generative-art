@@ -352,6 +352,16 @@ export const THUMB_BEHIND_NECK = 0.008
  * and lifts again at its end, over these fractions of the note, so the fretting reads plainly.
  */
 export const FRET_REST_LIFT = 0.002
+/** How far resting fingers curl away from the string while another one presses, index first. */
+export const FRET_IDLE_LIFT = 0.012
+export const FRET_IDLE_WEIGHTS = [0.6, 0.8, 1, 1.3]
+/** The gap kept between resting fingers that have run out of frets at the nut. */
+export const FRET_NUT_STEP = 0.02
+/**
+ * How far resting fingers reach from lying alongside the pressing one toward a fret each, from 0
+ * for a closed hand to 1 for full one finger per fret.
+ */
+export const FRET_FINGER_SPREAD = 0.28
 export const FRET_PRESS_LIFT = 0.02
 export const FRET_PRESS_IN_FRACTION = 0.25
 export const FRET_RELEASE_FRACTION = 0.15

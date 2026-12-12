@@ -40,7 +40,8 @@ import {
   SPINE_BONE,
   SPINE_SWAY_ANGLE,
   WRIST_OFFSET_LIMIT,
-  SLAP_TOWARD_NECK
+  SLAP_TOWARD_NECK,
+  FRET_FINGER_SPREAD
 } from './config'
 import { fingeringForNotes } from './fretboard'
 import { HAND_POSITIONS } from './handPositions'
@@ -238,6 +239,8 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
       // The pressing finger stands in the list as the lead itself, never as a resting one.
       if (isResting && finger !== lead.finger) {
         parallelTip(knuckleOf(chain, restKnuckle), leadKnuckle, lead.point, pointWorld)
+        pointWorld.x += (point.x - pointWorld.x) * FRET_FINGER_SPREAD
+        pointWorld.y += point.y - lead.point.y
         pointWorld.z = point.z
       }
       ikSolveOneBoneAim(chain.base, chain.tip, bass.group.localToWorld(pointWorld))
