@@ -853,6 +853,14 @@ export const PICK_STROKE_SECONDS = 0.1
 export const PICK_STROKE_MIN_SECONDS = 0.12
 export const PICK_STROKE_REACH = 0.006
 export const PICK_STROKE_LIFT = 0.005
+/** On a single note the last two joints of the thumb and index bend this far each way, in radians. */
+export const PICK_FLICK_ANGLE = 0.6
+export const PICK_FLICK_JOINTS = [
+  'mixamorigRightHandThumb2',
+  'mixamorigRightHandThumb3',
+  'mixamorigRightHandIndex2',
+  'mixamorigRightHandIndex3'
+]
 
 /** The band's name, arched across the kick drum's front head in black script. */
 export const KICK_LOGO = {

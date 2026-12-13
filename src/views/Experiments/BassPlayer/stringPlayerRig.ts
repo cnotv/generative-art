@@ -26,6 +26,7 @@ import {
   PLUCK_HAND_DIRECTION,
   PLUCK_CURL_DIRECTION,
   PICK_COLOR,
+  PICK_FLICK_ANGLE,
   PICK_SIZE,
   PICK_STROKE_LIFT,
   PICK_STROKE_MIN_SECONDS,
@@ -49,6 +50,7 @@ import { createFretHandShape, reachableKnuckle } from './fretHandShape'
 import { createSpreadFretShape } from './spreadFretShape'
 import { createHandAimer, parallelTip, squareFingerBend } from './handAim'
 import { createLegBounce } from './legBounce'
+import { createPickFlick } from './pickFlick'
 import { choosePluckSlot } from './plucking'
 import { isDamping, isLongNote, slapLift, slapRoll, slapStroke, vibratoOffset } from './technique'
 import { buildStrap } from './strap'
@@ -550,6 +552,7 @@ export const createStringPlayerRig = (
   strapInstrument(model, instrument, spec, characterHeight)
 
   const { fretHand, pluckHand } = createHandSolvers(model, instrument, spec, characterHeight)
+  const flickPick = createPickFlick(model, instrument.group)
   const waitingPose = createWaitingPose({ model, bones, restQuaternions, characterHeight })
 
   // Pre-allocated: written every frame, and the loop allocates nothing.
@@ -667,6 +670,9 @@ export const createStringPlayerRig = (
     strumTargets[0].point.lerp(strumGoal, 1 - Math.exp(-STRUM_FOLLOW_SPEED * delta))
     strumTargets[1].point.copy(strumTargets[0].point).add(thumbOverPick)
     pluckHand.place(strumTargets[0], strumTargets)
+    // Cocked against the coming stroke and swung through it, so the next one starts from here.
+    const flickSide = isDownStroke ? 1 : -1
+    flickPick(isChord ? 0 : PICK_FLICK_ANGLE * flickSide * (1 - 2 * stroke))
     if (heldPick) layPickFlat(heldPick, instrument)
   }
 
