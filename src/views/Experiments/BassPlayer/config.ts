@@ -184,17 +184,24 @@ export const BAND_MEMBER_LABELS: Record<BandMember, string> = {
   bass: 'Bass',
   drums: 'Drums'
 }
+/** The drummer stays centred at the back. */
+export const DRUMMER_POSITION: CoordinateTuple = [0, 0, -5]
 /**
- * Where each member stands, in world units: the first guitarist and the bassist on the left,
- * the second guitarist on the right, and the drummer behind, in the gap between them so the
- * kit is never hidden.
+ * Where the standing players go, by how many are on stage, each list from left to right: a V
+ * pointing at the camera, centred whatever the lineup.
  */
-export const BAND_POSITIONS: Record<BandMember, CoordinateTuple> = {
-  guitar1: [-6.6, 0, 1.4],
-  bass: [-3.5, 0, 0.6],
-  guitar2: [4.8, 0, 1.2],
-  drums: [0.4, 0, -2.6]
-}
+export const STRING_PLAYER_LINEUPS: CoordinateTuple[][] = [
+  [[0, 0, 1.8]],
+  [
+    [-4, 0, 0.6],
+    [4, 0, 0.6]
+  ],
+  [
+    [-5, 0, -0.6],
+    [0, 0, 2.6],
+    [5, 0, -0.6]
+  ]
+]
 /** Each guitarist's guitar body colour; the bass keeps its gloss black. */
 export const GUITAR_BODY_COLORS: Record<'guitar1' | 'guitar2', number> = {
   guitar1: 0xd7a1a8,

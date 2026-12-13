@@ -28,19 +28,20 @@ import {
   AUTOPLAY_QUERY,
   BAND_MEMBERS,
   BAND_MEMBER_LABELS,
-  BAND_POSITIONS,
   BAND_QUERY,
   BAND_SONGS,
   BASS_SPEC,
   CHARACTER_MODEL_PATH,
   CHARACTER_SCALE,
   DEFAULT_SONG_ID,
+  DRUMMER_POSITION,
   GUITAR_BODY_COLORS,
   GUITAR_SPEC,
   NOD_STYLES,
   SETUP_CONFIG,
   SONG_QUERY,
   STAGE_FADE,
+  STRING_PLAYER_LINEUPS,
   VIEW_TARGET,
   WAITING_SIGNAL_PREFERENCE
 } from './config'
@@ -268,7 +269,7 @@ onMounted(async () => {
       const loadCharacter = (member: BandMember) =>
         getModel(scene, world, CHARACTER_MODEL_PATH, {
           name: `${member}-player`,
-          position: BAND_POSITIONS[member],
+          position: member === 'drums' ? DRUMMER_POSITION : STRING_PLAYER_LINEUPS[2][0],
           scale: [CHARACTER_SCALE, CHARACTER_SCALE, CHARACTER_SCALE],
           type: 'fixed',
           hasGravity: false,
@@ -315,11 +316,14 @@ onMounted(async () => {
           const delta = getDelta()
           const signaler = signalingMember()
           stageLamps.update(delta)
+          const standing = BAND_MEMBERS.filter((member) => member !== 'drums' && isOnStage(member))
+          const lineup = STRING_PLAYER_LINEUPS[standing.length - 1]
           players.forEach(({ member, character, extras, drummer, strings }) => {
             const onStage = isOnStage(member)
             character.visible = onStage
             extras.forEach((extra) => (extra.visible = onStage))
             if (!onStage || !song) return
+            if (member !== 'drums') character.position.set(...lineup[standing.indexOf(member)])
             const ownSounds = soundsOf(song, member)
             const { accent, countedUntil } = readAudioAccent(
               haps,
