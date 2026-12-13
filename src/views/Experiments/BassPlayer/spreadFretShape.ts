@@ -12,10 +12,9 @@ import type { FingerTarget, FrettingFinger, StringedInstrument } from './types'
 const FINGER_NAMES: FrettingFinger[] = ['Index', 'Middle', 'Ring', 'Pinky']
 
 /**
- * A fretting hand that plays one finger per fret, for an instrument with no measured hands. Each
- * finger either presses its note or rests lightly on the lead string at its own fret, so the hand
- * spans the four frets above the anchor. The pressing finger comes down from a lift at the start
- * of its note and lifts at the end, and every point eases toward its spot.
+ * A fretting hand for an instrument with no measured hands. The finger nearest the nut lands on
+ * its note, coming down from a lift at its start and lifting at its end, and the others lie
+ * alongside it, since a finger aimed at a fret of its own stretches sideways and looks broken.
  * @param instrument - The instrument being fretted
  * @returns The shape to update every frame and read
  */
@@ -30,7 +29,8 @@ export const createSpreadFretShape = (instrument: StringedInstrument): FretHandS
   let restString = 0
 
   const update: FretHandShape['update'] = (fingering, note, delta) => {
-    const [leadPress] = fingering.presses
+    // The hand is placed by the finger nearest the nut, so no other finger ever drags it round.
+    const [leadPress] = fingering.presses.toSorted((first, second) => first.fret - second.fret)
     restString = leadPress?.stringIndex ?? fingering.positions[0]?.stringIndex ?? restString
     const pressLift = note ? FRET_PRESS_LIFT * fretPressLift(note.progress) : FRET_PRESS_LIFT
     const ease = 1 - Math.exp(-GUITAR_FRET_FINGER_SPEED * delta)
@@ -45,7 +45,7 @@ export const createSpreadFretShape = (instrument: StringedInstrument): FretHandS
         goal.setZ(goal.z + FRET_REST_LIFT)
       }
       target.point.lerp(goal, ease)
-      target.isResting = !press
+      target.isResting = target.finger !== (leadPress?.finger ?? 'Index')
     })
     lead.finger = leadPress?.finger ?? 'Index'
     lead.point.lerp(

@@ -262,6 +262,8 @@ type HandSolverOptions = {
   wristOffset: THREE.Vector3
   /** When set, the lead finger's knuckle lands this far from its point, instead of its tip on it. */
   knuckleOffset?: THREE.Vector3
+  /** Resting fingers copy the lead's direction exactly, with no reach toward a fret each. */
+  isParallelOnly?: boolean
 }
 
 /**
@@ -282,7 +284,8 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
     handDirection,
     curlDirection,
     wristOffset,
-    knuckleOffset
+    knuckleOffset,
+    isParallelOnly
   } = options
   const arm = findChain(model, handBoneName)
   const directionBone = findBone(model, `mixamorig${side}Hand${HAND_DIRECTION_BONE}`)
@@ -353,9 +356,11 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
       // The pressing finger stands in the list as the lead itself, never as a resting one.
       if (isResting && finger !== lead.finger) {
         parallelTip(knuckleOf(chain, restKnuckle), leadKnuckle, lead.point, pointWorld)
-        pointWorld.x += (point.x - pointWorld.x) * FRET_FINGER_SPREAD
-        pointWorld.y += point.y - lead.point.y
-        pointWorld.z = point.z
+        if (!isParallelOnly) {
+          pointWorld.x += (point.x - pointWorld.x) * FRET_FINGER_SPREAD
+          pointWorld.y += point.y - lead.point.y
+          pointWorld.z = point.z
+        }
       }
       ikSolveOneBoneAim(chain.base, chain.tip, instrument.group.localToWorld(pointWorld))
       // Fretting fingers arch away from the fretboard, the instrument's own front.
@@ -426,7 +431,8 @@ const createHandSolvers = (
     curlDirection: new THREE.Vector3(...FRET_CURL_DIRECTION).normalize(),
     wristOffset: new THREE.Vector3(...spec.hands.fretWristOffset),
     knuckleOffset:
-      spec.hands.fretKnuckleOffset && new THREE.Vector3(...spec.hands.fretKnuckleOffset)
+      spec.hands.fretKnuckleOffset && new THREE.Vector3(...spec.hands.fretKnuckleOffset),
+    isParallelOnly: spec.hands.usesPick
   }),
   pluckHand: createHandSolver({
     model,
