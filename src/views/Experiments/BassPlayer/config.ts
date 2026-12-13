@@ -1267,19 +1267,69 @@ export const REQUIRED_HUMAN_BONES = [
 
 /** The characters shipped with the view, each labelled with the credit its licence asks for. */
 export const REPO_CHARACTERS = [
-  { value: '/characters/daren.glb', label: 'Daren (Egunoff, CC BY)' },
-  { value: '/characters/peter.glb', label: 'Peter (Egunoff, CC BY)' },
-  { value: '/characters/animated-man.glb', label: 'Animated man (gbarzu, CC BY)' },
+  {
+    value: '/characters/daren.glb',
+    label: 'Daren (Egunoff, CC BY)',
+    credit: {
+      author: 'Egunoff',
+      licence: 'CC BY 4.0',
+      link: 'https://sketchfab.com/3d-models/daren-lod-man-character-682af9b4e83b4bcbba145b2596ba2abe'
+    }
+  },
+  {
+    value: '/characters/peter.glb',
+    label: 'Peter (Egunoff, CC BY)',
+    credit: {
+      author: 'Egunoff',
+      licence: 'CC BY 4.0',
+      link: 'https://sketchfab.com/3d-models/peter-lod-man-character-9e0ac71481c64583be270f1c444686ee'
+    }
+  },
+  {
+    value: '/characters/animated-man.glb',
+    label: 'Animated man (gbarzu, CC BY)',
+    credit: {
+      author: 'gbarzu',
+      licence: 'CC BY 4.0',
+      link: 'https://sketchfab.com/3d-models/free-animated-male-character-in-blender-c1ab1ccbd3d74291a70e7c54787cce96'
+    }
+  },
   {
     value: '/characters/ready-player-me-woman-purple.glb',
-    label: 'Purple hair (Ready Player Me, CC BY-NC-SA)'
+    label: 'Purple hair (Ready Player Me, CC BY-NC-SA)',
+    credit: {
+      author: 'Ready Player Me',
+      licence: 'CC BY-NC-SA 4.0',
+      link: 'https://sketchfab.com/3d-models/ready-player-me-female-character-c6dae45c122e4b3f9e1ad91ffa7c8a1f'
+    }
   },
   {
     value: '/characters/ready-player-me-woman-black.glb',
-    label: 'Black hair (Ready Player Me, CC BY-NC-SA)'
+    label: 'Black hair (Ready Player Me, CC BY-NC-SA)',
+    credit: {
+      author: 'Ready Player Me',
+      licence: 'CC BY-NC-SA 4.0',
+      link: 'https://sketchfab.com/3d-models/ready-player-me-female-character-f2791ae3c40c4920a158f96c7dc46f53'
+    }
   },
-  { value: '/characters/cyberpunk-rocker.glb', label: 'Rocker (Ready Player Me, CC BY-NC-SA)' },
-  { value: '/characters/cyberpunk-mohawk.glb', label: 'Mohawk (Ready Player Me, CC BY-NC-SA)' }
+  {
+    value: '/characters/cyberpunk-rocker.glb',
+    label: 'Rocker (Ready Player Me, CC BY-NC-SA)',
+    credit: {
+      author: 'Ready Player Me',
+      licence: 'CC BY-NC-SA 4.0',
+      link: 'https://sketchfab.com/3d-models/readyplayerme-cyberpunk-5d0fcf3893ea4d599cc54f2703d9efa1'
+    }
+  },
+  {
+    value: '/characters/cyberpunk-mohawk.glb',
+    label: 'Mohawk (Ready Player Me, CC BY-NC-SA)',
+    credit: {
+      author: 'Ready Player Me',
+      licence: 'CC BY-NC-SA 4.0',
+      link: 'https://sketchfab.com/3d-models/readyplayerme-cyberpunk-5881c7e4431d44058325b4be4d8d30dc'
+    }
+  }
 ]
 
 /** What each band member wears when the view opens. */

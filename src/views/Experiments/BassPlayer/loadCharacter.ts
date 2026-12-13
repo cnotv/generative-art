@@ -9,6 +9,8 @@ import {
   VRM_BONE_NAMES
 } from './config'
 import type { RestBone, VrmHumanBone } from './types'
+import type { OptionCredit } from '@/stores/viewConfig'
+import { readCredit } from './modelCredit'
 
 /**
  * Turns one bone to face a world orientation, leaving every joint below it where it was.
@@ -419,6 +421,7 @@ type LoadedFile = {
   scene: THREE.Object3D
   humanBones: VrmHumanBone[]
   title?: string
+  credit?: OptionCredit
   alphaTest: number
 }
 
@@ -434,7 +437,8 @@ const readGltf = async (buffer: ArrayBuffer): Promise<LoadedFile> => {
         }))
       )
     : readHumanBones(gltf.scene)
-  return { scene: gltf.scene, humanBones, title: vrm?.meta?.title, alphaTest: 0 }
+  const credit = readCredit(gltf.parser.json)
+  return { scene: gltf.scene, humanBones, title: vrm?.meta?.title, credit, alphaTest: 0 }
 }
 
 const readFbx = (buffer: ArrayBuffer): LoadedFile => {
@@ -453,13 +457,15 @@ export const loadCharacter = async (
   url: string,
   textures: Record<string, string>,
   reference: Map<string, RestBone>
-): Promise<{ model: THREE.Group; title?: string }> => {
+): Promise<{ model: THREE.Group; title?: string; credit?: OptionCredit }> => {
   textureUrls.clear()
   Object.entries(textures).forEach(([name, textureUrl]) => textureUrls.set(name, textureUrl))
   const buffer = await (await fetch(url)).arrayBuffer()
   // Read off the file itself, as an object URL carries no extension.
   const isGltf = new TextDecoder().decode(buffer.slice(0, 4)) === 'glTF'
-  const { scene, humanBones, title, alphaTest } = isGltf ? await readGltf(buffer) : readFbx(buffer)
+  const { scene, humanBones, title, credit, alphaTest } = isGltf
+    ? await readGltf(buffer)
+    : readFbx(buffer)
   if (scene.getObjectsByProperty('isBone', true).length === 0) {
     throw new Error('This model has no skeleton, so it cannot be posed. Rig it first.')
   }
@@ -477,5 +483,5 @@ export const loadCharacter = async (
       ? child.material.map((material) => toLitMaterial(material, alphaTest))
       : toLitMaterial(child.material, alphaTest)
   })
-  return { model, title }
+  return { model, title, credit }
 }

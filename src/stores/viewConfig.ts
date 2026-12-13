@@ -3,7 +3,15 @@ import { ref, shallowReactive, watch } from 'vue'
 import type { Ref } from 'vue'
 import { debounce } from '@/utils/lodash'
 
+/** Who made what an option stands for, shown when the chosen option is hovered. */
+export type OptionCredit = {
+  author: string
+  licence?: string
+  link?: string
+}
+
 export type ControlOption = {
+  credit?: OptionCredit
   value: string
   label: string
   color?: string

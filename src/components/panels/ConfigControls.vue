@@ -5,6 +5,7 @@ import IconButton from '@/components/IconButton.vue'
 import { Slider } from '@/components/ui/slider'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
+import { HoverCard } from '@/components/ui/hover-card'
 import { CoordinateInput } from '@/components/ui/coordinate-input'
 import ColorPicker from '@/components/ui/color-picker/ColorPicker.vue'
 import ButtonSelector from '@/components/ui/button-selector/ButtonSelector.vue'
@@ -153,6 +154,15 @@ const openPicker = (event: Event) => {
   ;(button.nextElementSibling as HTMLInputElement | null)?.click()
 }
 
+/**
+ * The credit of the option a row's select is on.
+ * @param path - The select's path
+ * @param options - Its options
+ * @returns The credit, if that option has one
+ */
+const creditOf = (path: string, options: string[] | ControlOption[] = []) =>
+  normalizeOptions(options).find((option) => option.value === props.getValue(path))?.credit
+
 const handleSelectUpdate = (path: string, value: string) => {
   props.onUpdate(path, value)
 }
@@ -250,14 +260,31 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
           <label :for="control.path" class="config-controls__toggle-label text-xs font-medium">
             {{ control.schema.label ?? formatLabel(control.key) }}
           </label>
-          <Select
-            :model-value="String(getValue(control.path) || '')"
-            :options="normalizeOptions(control.schema.options ?? [])"
-            :label="`${control.schema.label ?? formatLabel(control.key)} choice`"
-            truncate
-            class="h-7 text-xs"
-            @update:model-value="handleSelectUpdate(control.path, $event)"
-          />
+          <HoverCard :disabled="!creditOf(control.path, control.schema.options)">
+            <Select
+              :model-value="String(getValue(control.path) || '')"
+              :options="normalizeOptions(control.schema.options ?? [])"
+              :label="`${control.schema.label ?? formatLabel(control.key)} choice`"
+              truncate
+              class="h-7 text-xs"
+              @update:model-value="handleSelectUpdate(control.path, $event)"
+            />
+            <template #content>
+              <p>By {{ creditOf(control.path, control.schema.options)?.author }}</p>
+              <p v-if="creditOf(control.path, control.schema.options)?.licence">
+                {{ creditOf(control.path, control.schema.options)?.licence }}
+              </p>
+              <a
+                v-if="creditOf(control.path, control.schema.options)?.link"
+                class="config-controls__credit-link"
+                :href="creditOf(control.path, control.schema.options)?.link"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Model page
+              </a>
+            </template>
+          </HoverCard>
         </div>
       </template>
 
@@ -524,6 +551,10 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
 .config-controls__file-icon {
   width: 0.875rem;
   height: 0.875rem;
+}
+
+.config-controls__credit-link {
+  text-decoration: underline;
 }
 
 .config-controls__color-row {

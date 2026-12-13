@@ -14,6 +14,7 @@ import {
   unregisterViewConfig,
   updateViewSchema
 } from '@/stores/viewConfig'
+import type { ControlOption } from '@/stores/viewConfig'
 import { useSceneViewStore } from '@/stores/sceneView'
 import LoadingOverlay from '@/components/LoadingOverlay.vue'
 import { drumPieceOfSound, readDrumHits } from './drumHits'
@@ -160,7 +161,7 @@ const isOnStage = (member: BandMember): boolean => {
  */
 const signalingMember = (): BandMember | undefined => WAITING_SIGNAL_PREFERENCE.find(isOnStage)
 
-const loadedCharacters: { value: string; label: string }[] = []
+const loadedCharacters: ControlOption[] = []
 
 /**
  * The controls: the song and its player, then for every member the song has a part for a checkbox
@@ -432,9 +433,9 @@ onMounted(async () => {
       )
       buildLoadedPlayer = async (member, url) => {
         const loaded = await loadCharacter(url, pickedTextures.get(url) ?? {}, restBones)
-        const { model, title = `Character ${loadedCharacters.length + 1}` } = loaded
+        const { model, title = `Character ${loadedCharacters.length + 1}`, credit } = loaded
         if (![...REPO_CHARACTERS, ...loadedCharacters].some(({ value }) => value === url)) {
-          loadedCharacters.push({ value: url, label: title })
+          loadedCharacters.push({ value: url, label: title, credit })
           updateViewSchema(route.name as string, buildSchema(currentSong()))
         }
         model.position.set(...(member === 'drums' ? DRUMMER_POSITION : STRING_PLAYER_LINEUPS[2][0]))
