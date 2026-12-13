@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Play, SkipBack, SkipForward, Square } from 'lucide-vue-next'
+import IconButton from '@/components/IconButton.vue'
 import { Slider } from '@/components/ui/slider'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -44,6 +46,7 @@ const isControlSchema = (object: any): object is ControlSchema => {
     'component',
     'direction',
     'callback',
+    'buttons',
     'sectionStart',
     'queryParam'
   ]
@@ -129,6 +132,8 @@ const handleFileUpdate = (path: string, event: Event) => {
   )
 }
 
+const BUTTON_ICONS = { previous: SkipBack, play: Play, stop: Square, next: SkipForward }
+
 const handleSelectUpdate = (path: string, value: string) => {
   props.onUpdate(path, value)
 }
@@ -181,6 +186,21 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
         >
           {{ control.schema.label ?? formatLabel(control.key) }}
         </Button>
+      </template>
+
+      <template v-else-if="control.schema.buttons !== undefined">
+        <div class="config-controls__button-row">
+          <IconButton
+            v-for="button in control.schema.buttons"
+            :key="button.callback"
+            variant="outline"
+            :title="button.label"
+            :aria-label="button.label"
+            @click="onAction?.(button.callback)"
+          >
+            <component :is="BUTTON_ICONS[button.icon]" />
+          </IconButton>
+        </div>
       </template>
 
       <template v-else-if="control.schema.component === 'CoordinateInput'">
@@ -421,6 +441,12 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
 
 .config-controls__inline-input[type='number'] {
   appearance: textfield;
+}
+
+.config-controls__button-row {
+  display: flex;
+  justify-content: center;
+  gap: var(--spacing-2);
 }
 
 .config-controls__color-row {

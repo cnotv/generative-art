@@ -10,6 +10,13 @@ export type ControlOption = {
   disabled?: boolean
 }
 
+/** One icon button of a row, such as a player's transport. */
+export type ControlButton = {
+  callback: string
+  label: string
+  icon: 'previous' | 'play' | 'stop' | 'next'
+}
+
 export type ControlSchema = {
   min?: number | { x: number; y: number; z: number }
   max?: number | { x: number; y: number; z: number }
@@ -22,6 +29,8 @@ export type ControlSchema = {
   file?: string
   /** A file input that picks a whole folder; config stores each file's object URL by name. */
   folder?: boolean
+  /** Icon buttons drawn side by side, each running its callback. */
+  buttons?: ControlButton[]
   label?: string
   options?: string[] | ControlOption[]
   component?: string

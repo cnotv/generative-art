@@ -345,7 +345,7 @@ above it. And the drummer's right foot belongs to the kick pedal, so the drummer
 
 ## Another body for the same bassist
 
-The Bass character control swaps the bassist only; the rest of the band stays built-in. It takes a VRM, GLB or FBX model from the visitor's own disk. Nothing is uploaded or
+Every member has a character control of their own. The view opens with a different one on each, and a picked file goes to the bassist. A control takes a VRM, GLB or FBX model from the visitor's own disk. Nothing is uploaded or
 committed, which matters because character licences often allow using a model but not passing
 it on, and this repository and its previews are public.
 
@@ -386,3 +386,7 @@ with their credits beside them and in the dropdown. A downloaded model being fre
 not make it free to share: a marketplace's standard licence usually forbids it. The copies are
 shrunk (the stage draws colour and glow only, so the other maps were dead weight), and each is
 fetched only when picked.
+
+The drummer's seat is measured in world space for the same reason as the knee bounce: an
+imported skeleton's bones can be in centimetres and hang off turned parents, so a length read
+off a bone's local position means nothing.

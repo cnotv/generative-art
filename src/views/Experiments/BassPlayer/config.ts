@@ -1271,3 +1271,19 @@ export const REPO_CHARACTERS = [
   { value: '/characters/cyberpunk-rocker.glb', label: 'Rocker (Ready Player Me, CC BY-NC-SA)' },
   { value: '/characters/cyberpunk-mohawk.glb', label: 'Mohawk (Ready Player Me, CC BY-NC-SA)' }
 ]
+
+/** What each band member wears when the view opens. */
+export const DEFAULT_CHARACTERS = {
+  guitar1: '/characters/ready-player-me-woman-purple.glb',
+  bass: '/characters/cyberpunk-rocker.glb',
+  guitar2: '/characters/peter.glb',
+  drums: '/characters/daren.glb'
+}
+
+/** The player under the song list, left to right. */
+export const MINIPLAYER_BUTTONS = [
+  { callback: 'previous', label: 'Previous song', icon: 'previous' as const },
+  { callback: 'play', label: 'Play', icon: 'play' as const },
+  { callback: 'stop', label: 'Stop', icon: 'stop' as const },
+  { callback: 'next', label: 'Next song', icon: 'next' as const }
+]

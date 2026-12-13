@@ -92,13 +92,22 @@ const sit = (model: THREE.Object3D): Seat => {
       }
     ]
   })
+  // Measured and placed in world space: an imported skeleton's bones may be in other units, and
+  // its hips may hang off a turned parent.
+  model.updateMatrixWorld(true)
   const thighLength = Math.max(
-    ...LEG_SIDES.map((side) => findBone(model, `mixamorig${side}Leg`).position.length())
+    ...LEG_SIDES.map((side) =>
+      findBone(model, `mixamorig${side}UpLeg`)
+        .getWorldPosition(new THREE.Vector3())
+        .distanceTo(findBone(model, `mixamorig${side}Leg`).getWorldPosition(new THREE.Vector3()))
+    )
   )
-  const seatedHipsY = hips.position.y - thighLength * (1 - Math.cos(SEATED_HIP_BEND))
+  const seatedHips = hips.getWorldPosition(new THREE.Vector3())
+  seatedHips.y -= thighLength * (1 - Math.cos(SEATED_HIP_BEND))
+  hips.parent?.worldToLocal(seatedHips)
   const hold = (): void => {
     legs.forEach(({ bone, seated }) => bone.quaternion.copy(seated))
-    hips.position.y = seatedHipsY
+    hips.position.copy(seatedHips)
   }
   hold()
   const foot = findBone(model, 'mixamorigRightFoot')
