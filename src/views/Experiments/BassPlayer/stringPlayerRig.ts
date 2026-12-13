@@ -29,7 +29,9 @@ import {
   PICK_SIZE,
   PLUCK_STROKE_FRACTION,
   RIGHT_ELBOW_POLE,
-  STRUM_FRACTION,
+  STRUM_FOLLOW_SPEED,
+  STRUM_MIN_SECONDS,
+  STRUM_SECONDS,
   STRUM_HOVER_LIFT,
   RIGHT_HAND_BONE,
   SLAP_TOWARD_NECK,
@@ -568,6 +570,8 @@ export const createStringPlayerRig = (
   let pluckedString = 0
   let pluckingSlot = 0
   let isDownStroke = false
+  let strokeSeconds = STRUM_SECONDS
+  const strumGoal = new THREE.Vector3()
   let secondsSinceOnset = Number.POSITIVE_INFINITY
   let previousProgress = 1
   let wasLongNote = false
@@ -635,19 +639,24 @@ export const createStringPlayerRig = (
 
   /**
    * The pick comes down across the strings the chord uses, lowest to highest, then back up on
-   * the next chord, each stroke taking the first part of the note, and hovers over the last
+   * the next chord, each stroke taking its own fixed time, and hovers over the last
    * string it reached until the next. A single note is picked with a short stroke across its
    * string. The thumb sits on top of the pick.
-   * @param note - The lowest note sounding, if any
-   * @param isOnset - Whether that note started this frame, which starts the next stroke
+   * @param isOnset - Whether a note started this frame, which may start the next stroke
+   * @param delta - Seconds since the last frame
    */
-  const playStrum = (note: SoundingNote | undefined, isOnset: boolean): void => {
-    if (isOnset) isDownStroke = !isDownStroke
+  const playStrum = (isOnset: boolean, delta: number): void => {
+    strokeSeconds += delta
+    if (isOnset && strokeSeconds >= STRUM_MIN_SECONDS) {
+      isDownStroke = !isDownStroke
+      strokeSeconds = 0
+    }
     writeStrumEnds(instrument, fingering.positions, pluckedString, strumStart, strumEnd)
-    const stroke = strokeProgress(note ? note.progress / STRUM_FRACTION : 1)
+    const stroke = strokeProgress(strokeSeconds / STRUM_SECONDS)
     const [from, to] = isDownStroke ? [strumStart, strumEnd] : [strumEnd, strumStart]
-    strumTargets[0].point.lerpVectors(from, to, stroke)
-    strumTargets[0].point.z += STRUM_HOVER_LIFT * hoverAfterStroke(stroke)
+    strumGoal.lerpVectors(from, to, stroke)
+    strumGoal.z += STRUM_HOVER_LIFT * hoverAfterStroke(stroke)
+    strumTargets[0].point.lerp(strumGoal, 1 - Math.exp(-STRUM_FOLLOW_SPEED * delta))
     strumTargets[1].point.copy(strumTargets[0].point).add(thumbOverPick)
     pluckHand.place(strumTargets[0], strumTargets)
     if (heldPick) layPickFlat(heldPick, instrument)
@@ -689,7 +698,7 @@ export const createStringPlayerRig = (
     model.updateMatrixWorld(true)
     waitingPose.restore()
     playFrets(note, delta)
-    if (spec.hands.usesPick) playStrum(note, isOnset)
+    if (spec.hands.usesPick) playStrum(isOnset, delta)
     else if (isSlap) playSlap(isDamping(note, wasLongNote))
     else playPluck(note)
     waitingPose.blend(isWaiting, delta)

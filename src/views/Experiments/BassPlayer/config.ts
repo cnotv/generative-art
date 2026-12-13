@@ -606,12 +606,12 @@ export const SPINE_BONE = 'mixamorigSpine1'
  */
 export const NOD_STYLES: Record<BandMember, NodStyle> = {
   guitar1: {
-    pitch: 0.4,
+    pitch: 0.22,
     roll: 0.04,
     yaw: 0,
-    spine: 0.08,
-    knees: 1.4,
-    frequency: 2,
+    spine: 0.05,
+    knees: 0.7,
+    frequency: 1.2,
     ownWeight: 1,
     kickWeight: 0.35,
     otherWeight: 0.1
@@ -829,11 +829,20 @@ export const PICK_SIZE = {
   cornerRadius: 0.006
 }
 export const PICK_COLOR = 0xe8d4a8
-export const STRUM_FRACTION = 0.3
+/**
+ * A strum takes this long whatever the note's length, and the next one waits at least this long,
+ * so quick runs do not shake the arm. The pick also eases toward its spot, per second.
+ */
+export const STRUM_SECONDS = 0.24
+export const STRUM_MIN_SECONDS = 0.3
+export const STRUM_FOLLOW_SPEED = 22
+/** A guitarist's fretting hand and fingers slide more slowly than the bassist's, per second. */
+export const GUITAR_FRET_HAND_SPEED = 5
+export const GUITAR_FRET_FINGER_SPEED = 12
 /** How far the pick hovers over the strings between strokes, in the instrument's unit. */
 export const STRUM_HOVER_LIFT = 0.01
 
-/** The band's name, arched across the kick drum's front head in a red script. */
+/** The band's name, arched across the kick drum's front head in black script. */
 export const KICK_LOGO = {
   text: 'The Sloppies',
   headColor: '#f1e6e0',

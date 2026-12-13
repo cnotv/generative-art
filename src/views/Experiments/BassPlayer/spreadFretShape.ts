@@ -1,5 +1,10 @@
 import * as THREE from 'three'
-import { FRET_FINGER_SPEED, FRET_HAND_SPEED, FRET_PRESS_LIFT, FRET_REST_LIFT } from './config'
+import {
+  FRET_PRESS_LIFT,
+  FRET_REST_LIFT,
+  GUITAR_FRET_FINGER_SPEED,
+  GUITAR_FRET_HAND_SPEED
+} from './config'
 import type { FretHandShape } from './fretHandShape'
 import { fretPressLift } from './plucking'
 import type { FingerTarget, FrettingFinger, StringedInstrument } from './types'
@@ -28,7 +33,7 @@ export const createSpreadFretShape = (instrument: StringedInstrument): FretHandS
     const [leadPress] = fingering.presses
     restString = leadPress?.stringIndex ?? fingering.positions[0]?.stringIndex ?? restString
     const pressLift = note ? FRET_PRESS_LIFT * fretPressLift(note.progress) : FRET_PRESS_LIFT
-    const ease = 1 - Math.exp(-FRET_FINGER_SPEED * delta)
+    const ease = 1 - Math.exp(-GUITAR_FRET_FINGER_SPEED * delta)
     fingers.forEach((target, slot) => {
       const goal = goals[slot]
       const press = fingering.presses.find(({ finger }) => finger === target.finger)
@@ -44,7 +49,7 @@ export const createSpreadFretShape = (instrument: StringedInstrument): FretHandS
     lead.finger = leadPress?.finger ?? 'Index'
     lead.point.lerp(
       goals[FINGER_NAMES.indexOf(lead.finger)],
-      1 - Math.exp(-FRET_HAND_SPEED * delta)
+      1 - Math.exp(-GUITAR_FRET_HAND_SPEED * delta)
     )
   }
 
