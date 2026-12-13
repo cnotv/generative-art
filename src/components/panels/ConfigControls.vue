@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { FolderUp, Pause, Play, SkipBack, SkipForward, Square, Upload } from 'lucide-vue-next'
+import { FolderUp, Info, Pause, Play, SkipBack, SkipForward, Square, Upload } from 'lucide-vue-next'
 import IconButton from '@/components/IconButton.vue'
 import { Slider } from '@/components/ui/slider'
 import { Input } from '@/components/ui/input'
@@ -260,15 +260,22 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
           <label :for="control.path" class="config-controls__toggle-label text-xs font-medium">
             {{ control.schema.label ?? formatLabel(control.key) }}
           </label>
-          <HoverCard :disabled="!creditOf(control.path, control.schema.options)">
-            <Select
-              :model-value="String(getValue(control.path) || '')"
-              :options="normalizeOptions(control.schema.options ?? [])"
-              :label="`${control.schema.label ?? formatLabel(control.key)} choice`"
-              truncate
-              class="h-7 text-xs"
-              @update:model-value="handleSelectUpdate(control.path, $event)"
-            />
+          <Select
+            :model-value="String(getValue(control.path) || '')"
+            :options="normalizeOptions(control.schema.options ?? [])"
+            :label="`${control.schema.label ?? formatLabel(control.key)} choice`"
+            truncate
+            class="h-7 text-xs"
+            @update:model-value="handleSelectUpdate(control.path, $event)"
+          />
+          <HoverCard v-if="creditOf(control.path, control.schema.options)">
+            <IconButton
+              size="xs"
+              title=""
+              :aria-label="`${control.schema.label ?? formatLabel(control.key)} credit`"
+            >
+              <Info />
+            </IconButton>
             <template #content>
               <p>By {{ creditOf(control.path, control.schema.options)?.author }}</p>
               <p v-if="creditOf(control.path, control.schema.options)?.licence">
@@ -539,7 +546,7 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
 
 .config-controls__toggle-row {
   display: grid;
-  grid-template-columns: auto 3.5rem minmax(0, 1fr);
+  grid-template-columns: auto 3.5rem minmax(0, 1fr) var(--btn-xs-height);
   align-items: center;
   gap: var(--spacing-2);
 }

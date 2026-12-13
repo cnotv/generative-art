@@ -26,7 +26,7 @@ import {
   PLUCK_HAND_DIRECTION,
   PLUCK_CURL_DIRECTION,
   PICK_COLOR,
-  PICK_FLICK_ANGLE,
+  PICK_WRIST_ROLL,
   PICK_SIZE,
   PICK_STROKE_LIFT,
   PICK_STROKE_MIN_SECONDS,
@@ -50,7 +50,6 @@ import { createFretHandShape, reachableKnuckle } from './fretHandShape'
 import { createSpreadFretShape } from './spreadFretShape'
 import { createHandAimer, parallelTip, squareFingerBend } from './handAim'
 import { createLegBounce } from './legBounce'
-import { createPickFlick } from './pickFlick'
 import { choosePluckSlot } from './plucking'
 import { isDamping, isLongNote, slapLift, slapRoll, slapStroke, vibratoOffset } from './technique'
 import { liftClearOfBody, readTorsoPoints } from './instrumentClearance'
@@ -76,8 +75,6 @@ const FRONT_AXIS = new THREE.Vector3(0, 0, 1)
 const HAND_DIGITS: HandDigit[] = [...FINGER_NAMES, 'Thumb']
 /** The thumb sits behind the middle finger, one fret above the anchor. */
 const THUMB_FRET_SLOT = 1
-/** The thumb sits above and a little behind the pick, in the instrument's unit. */
-const THUMB_OVER_PICK: [number, number, number] = [0.004, 0, 0.014]
 const FINGER_TIP_JOINT = 4
 const FINGER_LAST_JOINT = 3
 
@@ -143,6 +140,26 @@ const roundedTriangle = (width: number, length: number, radius: number): THREE.S
 /** The pick, and the fingertip bone that carries it. */
 type HeldPick = { mesh: THREE.Mesh; tip: THREE.Bone }
 
+/** Each round halves what is left between the two tips. */
+const PINCH_ROUNDS = 4
+
+/**
+ * Turns the picking thumb and index towards each other until their tips close on the pick.
+ * @param model - The character, its right hand already posed
+ */
+const pinch = (model: THREE.Object3D): void => {
+  model.updateMatrixWorld(true)
+  const thumb = findFinger(model, 'Right', 'Thumb')
+  const index = findFinger(model, 'Right', 'Index')
+  Array.from({ length: PINCH_ROUNDS }).forEach(() => {
+    const meeting = index.tip
+      .getWorldPosition(new THREE.Vector3())
+      .lerp(thumb.tip.getWorldPosition(new THREE.Vector3()), 0.5)
+    ;[thumb, index].forEach(({ base, tip }) => ikSolveOneBoneAim(base, tip, meeting))
+    model.updateMatrixWorld(true)
+  })
+}
+
 /**
  * Pinches a small rounded pick on the right index fingertip, its point out past the finger along
  * the finger's own direction, carried by the fingertip bone.
@@ -167,8 +184,19 @@ const holdPick = (model: THREE.Object3D, characterHeight: number): HeldPick => {
   )
   const base = tip.parent?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3()
   const tipPosition = tip.getWorldPosition(new THREE.Vector3())
-  const along = tipPosition.clone().sub(base).normalize()
-  mesh.position.copy(tipPosition).addScaledVector(along, (overhang - length / 2) * characterHeight)
+  const thumbPosition = findFinger(model, 'Right', 'Thumb').tip.getWorldPosition(
+    new THREE.Vector3()
+  )
+  // Out past the fingers, but no nearer to either of them than to the other.
+  const along = tipPosition
+    .clone()
+    .sub(base)
+    .projectOnPlane(thumbPosition.clone().sub(tipPosition).normalize())
+    .normalize()
+  mesh.position
+    .copy(tipPosition)
+    .lerp(thumbPosition, 0.5)
+    .addScaledVector(along, (overhang - length / 2) * characterHeight)
   mesh.castShadow = true
   model.parent?.add(mesh)
   tip.attach(mesh)
@@ -544,11 +572,11 @@ export const createStringPlayerRig = (
   const restQuaternions = new Map(bones.map((bone) => [bone.name, bone.quaternion.clone()]))
   applyHandPose(bones, 'Left', spec.hands.fretPose, restQuaternions)
   applyHandPose(bones, 'Right', spec.hands.pluckPose, restQuaternions)
+  if (spec.hands.usesPick) pinch(model)
   const heldPick = spec.hands.usesPick ? holdPick(model, characterHeight) : null
   strapInstrument(model, instrument, spec, characterHeight)
 
   const { fretHand, pluckHand } = createHandSolvers(model, instrument, spec, characterHeight)
-  const flickPick = createPickFlick(model, instrument.group)
   const waitingPose = createWaitingPose({ model, bones, restQuaternions, characterHeight })
 
   // Pre-allocated: written every frame, and the loop allocates nothing.
@@ -561,13 +589,9 @@ export const createStringPlayerRig = (
     finger,
     point: new THREE.Vector3()
   }))
-  const strumTargets: FingerTarget[] = [
-    { finger: 'Index', point: new THREE.Vector3() },
-    { finger: 'Thumb', point: new THREE.Vector3() }
-  ]
+  const strumTarget: FingerTarget = { finger: 'Index', point: new THREE.Vector3() }
   const strumStart = new THREE.Vector3()
   const strumEnd = new THREE.Vector3()
-  const thumbOverPick = new THREE.Vector3(...THUMB_OVER_PICK)
   const stringMaterials = instrument.strings.map(
     (string) => string.material as THREE.MeshBasicMaterial
   )
@@ -652,7 +676,7 @@ export const createStringPlayerRig = (
    * The pick comes down across the strings the chord uses, lowest to highest, then back up on
    * the next chord, each stroke taking its own fixed time, and hovers over the last
    * string it reached until the next. A single note is picked with a short stroke across its
-   * string. The thumb sits on top of the pick.
+   * string. The thumb and index keep their grip on the pick throughout.
    * @param isOnset - Whether a note started this frame, which may start the next stroke
    * @param delta - Seconds since the last frame
    */
@@ -668,12 +692,11 @@ export const createStringPlayerRig = (
     const [from, to] = isDownStroke ? [strumStart, strumEnd] : [strumEnd, strumStart]
     strumGoal.lerpVectors(from, to, stroke)
     strumGoal.z += (isChord ? STRUM_HOVER_LIFT : PICK_STROKE_LIFT) * hoverAfterStroke(stroke)
-    strumTargets[0].point.lerp(strumGoal, 1 - Math.exp(-STRUM_FOLLOW_SPEED * delta))
-    strumTargets[1].point.copy(strumTargets[0].point).add(thumbOverPick)
-    pluckHand.place(strumTargets[0], strumTargets)
-    // Cocked against the coming stroke and swung through it, so the next one starts from here.
-    const flickSide = isDownStroke ? 1 : -1
-    flickPick(isChord ? 0 : PICK_FLICK_ANGLE * flickSide * (1 - 2 * stroke))
+    strumTarget.point.lerp(strumGoal, 1 - Math.exp(-STRUM_FOLLOW_SPEED * delta))
+    // No finger is aimed, so the grip never changes: the wrist alone turns with the stroke,
+    // cocked against the coming one and swung through it.
+    const rollSide = isDownStroke ? 1 : -1
+    pluckHand.place(strumTarget, [], isChord ? 0 : PICK_WRIST_ROLL * rollSide * (1 - 2 * stroke))
     if (heldPick) layPickFlat(heldPick, instrument)
   }
 

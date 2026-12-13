@@ -406,3 +406,25 @@ whenever two of one hand's pieces sounded together. Hands are now chosen by wher
 stand. Instruments hung at a set offset from the chest sank into thicker bodies and coats, so
 the offset is now only the start: the posed torso is measured under the instrument, which moves
 forward until its back clears it.
+
+## A finger that pointed away was an arm that was too short
+
+The picking index kept swinging outward while the guitarist played, although the hand looked
+right before the first note. Calming the fingertip flick did not cure it. The cause was one step
+earlier: the spot the pick was asked to reach was a little further from the shoulder than the arm
+is long. The wrist solver kept adding the miss to its correction until the correction hit its
+limit, leaving the arm locked straight, and the finger aim that ran afterwards stretched the index
+towards the string to cover the gap.
+
+```mermaid
+flowchart LR
+  target[Pick spot out of reach] --> windup[Wrist correction winds up]
+  windup --> straight[Arm locks straight]
+  straight --> aim[Index aimed at the string anyway]
+  aim --> outward[Finger points outward]
+```
+
+Moving the pick spot towards the neck brought it within reach. The thumb and index are now closed
+on the pick once, when the rig is built, and never aimed again: the only movement on a single note
+is a small turn of the wrist. When a hand pose looks wrong only while playing, measure how far the
+wrist landed from where it was asked to be before touching the fingers.

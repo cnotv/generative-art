@@ -17,7 +17,7 @@ describe('ConfigControls', () => {
     expect(onUpdate).toHaveBeenCalledWith('bass', false)
   })
 
-  it('names the author of the chosen option when it is hovered', async () => {
+  it('names the author of the chosen option when its credit button is hovered', async () => {
     vi.useFakeTimers()
     const credit = { author: 'Egunoff', link: 'https://example.com/daren' }
     const wrapper = mount(ConfigControls, {
@@ -34,7 +34,9 @@ describe('ConfigControls', () => {
         onUpdate: vi.fn()
       }
     })
-    await wrapper.find('.hover-card__trigger').trigger('pointerenter', { pointerType: 'mouse' })
+    await wrapper
+      .find('[aria-label="Drums credit"]')
+      .trigger('pointerenter', { pointerType: 'mouse' })
     await vi.advanceTimersByTimeAsync(500)
     expect(document.body.textContent).toContain('By Egunoff')
     expect(document.body.querySelector('a')?.getAttribute('href')).toBe(credit.link)

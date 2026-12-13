@@ -333,7 +333,7 @@ export const GUITAR_SPEC: StringedInstrumentSpec = {
     neckPickupX: 0.04,
     bridgePickupX: -0.07,
     pickupLength: 0.02,
-    pluckX: -0.03,
+    pluckX: 0.07,
     inlayRadius: 0.004,
     tunerRadius: 0.0065,
     tunerKeyLength: 0.018
@@ -839,7 +839,7 @@ export const PICK_SIZE = {
   width: 0.02,
   length: 0.022,
   thickness: 0.0012,
-  overhang: 0.009,
+  overhang: 0.012,
   cornerRadius: 0.006
 }
 export const PICK_COLOR = 0xe8d4a8
@@ -862,14 +862,8 @@ export const PICK_STROKE_SECONDS = 0.1
 export const PICK_STROKE_MIN_SECONDS = 0.12
 export const PICK_STROKE_REACH = 0.006
 export const PICK_STROKE_LIFT = 0.005
-/** On a single note the last two joints of the thumb and index bend this far each way, in radians. */
-export const PICK_FLICK_ANGLE = 0.6
-export const PICK_FLICK_JOINTS = [
-  'mixamorigRightHandThumb2',
-  'mixamorigRightHandThumb3',
-  'mixamorigRightHandIndex2',
-  'mixamorigRightHandIndex3'
-]
+/** On a single note the picking wrist turns this far each way, in radians. */
+export const PICK_WRIST_ROLL = 0.12
 
 /** The band's name, arched across the kick drum's front head in black script. */
 export const KICK_LOGO = {
