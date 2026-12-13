@@ -10,6 +10,7 @@ import {
   KICK_DRUM,
   KICK_PEDAL
 } from './config'
+import { cymbalRock } from './cymbalRock'
 import { buildKickLogoHead } from './kickLogo'
 import type { DrumKitModel, DrumPiece } from './types'
 
@@ -197,7 +198,7 @@ const buildCymbal = (radius: number, material: THREE.Material): THREE.Group => {
 const buildPiece = (
   piece: StruckPiece,
   materials: KitMaterials
-): { stand: THREE.Group; head: THREE.Group } => {
+): { stand: THREE.Group; head: THREE.Group; swinger: THREE.Group } => {
   const { position, radius, tilt, cymbal } = DRUM_KIT[piece]
   const [x, y, z] = position
   const stand = new THREE.Group()
@@ -222,13 +223,16 @@ const buildPiece = (
   head.name = piece
   head.position.set(x, y, z)
   head.rotation.x = -tilt
+  // Rocked on its own, so the strike point the stick aims at stays where it is.
+  const swinger = new THREE.Group()
+  head.add(swinger)
   if (cymbal) {
-    head.add(buildCymbal(radius, materials.cymbal))
+    swinger.add(buildCymbal(radius, materials.cymbal))
     if (piece === 'hihat') {
       const lower = buildCymbal(radius, materials.cymbal)
       lower.position.y = -HIHAT_GAP
       lower.rotation.x = Math.PI
-      head.add(lower)
+      swinger.add(lower)
     }
   } else {
     const body = new THREE.Group()
@@ -241,7 +245,7 @@ const buildPiece = (
     )
     head.add(body, cylinder(radius, HEAD_THICKNESS, materials.head, -HEAD_THICKNESS / 2))
   }
-  return { stand, head }
+  return { stand, head, swinger }
 }
 
 /**
@@ -449,5 +453,27 @@ export const buildDrumKit = (
     return head ? head.localToWorld(target) : target
   }
 
-  return { group, hitPoint, pressPedal: kick.press, dispose: () => disposeObject(group) }
+  const cymbals = new Map(
+    pieces
+      .filter(({ piece }) => DRUM_KIT[piece].cymbal)
+      .map(({ piece, swinger }) => [piece, { swinger, secondsSinceHit: Number.POSITIVE_INFINITY }])
+  )
+  const ring = (piece: StruckPiece): void => {
+    const cymbal = cymbals.get(piece)
+    if (cymbal) cymbal.secondsSinceHit = 0
+  }
+  const swingCymbals = (delta: number): void =>
+    cymbals.forEach((cymbal) => {
+      cymbal.secondsSinceHit += delta
+      cymbal.swinger.rotation.x = -cymbalRock(cymbal.secondsSinceHit)
+    })
+
+  return {
+    group,
+    hitPoint,
+    ring,
+    swingCymbals,
+    pressPedal: kick.press,
+    dispose: () => disposeObject(group)
+  }
 }

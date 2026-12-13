@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { NECK_BONE, SPINE_BONE } from './config'
 import { createHeadNod } from './headNod'
-import type { NodStyle } from './types'
+import type { NodStyle, RestMotion } from './types'
 
 /** The spine leans sideways by this fraction of the head's side tilt. */
 const SPINE_ROLL_SHARE = 0.25
@@ -12,9 +12,10 @@ export type UpperBodyNod = {
    * Poses the neck and spine for one frame.
    * @param accent - How hard the mix hit since the last frame, from 0 to 1
    * @param delta - Seconds since the last frame
+   * @param rest - How far the player is into keeping time, whose slow nod then takes over
    * @returns The nod, from -1 to 1, for anything else that moves with it
    */
-  step: (accent: number, delta: number) => number
+  step: (accent: number, delta: number, rest: RestMotion) => number
 }
 
 const findBone = (model: THREE.Object3D, name: string): THREE.Object3D => {
@@ -39,8 +40,9 @@ export const createUpperBodyNod = (model: THREE.Object3D, style: NodStyle): Uppe
   const turn = new THREE.Quaternion()
   const euler = new THREE.Euler()
 
-  const step = (accent: number, delta: number): number => {
-    const nod = headNod.step(accent, delta)
+  const step = (accent: number, delta: number, rest: RestMotion): number => {
+    const followed = headNod.step(accent, delta)
+    const nod = followed + (rest.nod - followed) * rest.amount
     neck.quaternion
       .copy(neckRest)
       .multiply(turn.setFromEuler(euler.set(style.pitch * nod, style.yaw * nod, style.roll * nod)))

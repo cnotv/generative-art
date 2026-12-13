@@ -32,7 +32,7 @@ import {
 import { buildDrumKit } from './drumKit'
 import { createDrummerTorso } from './drummerTorso'
 import { createUpperBodyNod } from './upperBodyNod'
-import type { DrumHit, DrumKitModel, DrumPiece, NodStyle } from './types'
+import type { DrumHit, DrumKitModel, DrumPiece, NodStyle, RestMotion } from './types'
 
 const X_AXIS = new THREE.Vector3(1, 0, 0)
 const UP = new THREE.Vector3(0, 1, 0)
@@ -271,7 +271,7 @@ export type DrummerRig = {
    * @param accent - How hard the mix hit since the last frame, from 0 to 1
    * @param delta - Seconds since the last frame
    */
-  update: (hits: readonly DrumHit[], accent: number, delta: number) => void
+  update: (hits: readonly DrumHit[], accent: number, delta: number, rest: RestMotion) => void
 }
 
 /**
@@ -338,6 +338,8 @@ export const createDrummerRig = (model: THREE.Object3D, nodStyle: NodStyle): Dru
     }
   })
   const upperBodyNod = createUpperBodyNod(model, nodStyle)
+  const tapFoot = model.getObjectByName('mixamorigLeftFoot') ?? new THREE.Object3D()
+  const tapFootRest = tapFoot.quaternion.clone()
   const torso = createDrummerTorso(model)
   let secondsSinceStroke = Number.POSITIVE_INFINITY
   const footTurn = new THREE.Quaternion()
@@ -366,6 +368,7 @@ export const createDrummerRig = (model: THREE.Object3D, nodStyle: NodStyle): Dru
       arm.secondsSinceStrike = 0
       secondsSinceStroke = 0
       torso.turnToward(piece)
+      kit.ring(piece)
     })
   }
 
@@ -397,14 +400,22 @@ export const createDrummerRig = (model: THREE.Object3D, nodStyle: NodStyle): Dru
     arm.chain.end.updateMatrixWorld(true)
   }
 
-  const update = (hits: readonly DrumHit[], accent: number, delta: number): void => {
+  const update = (
+    hits: readonly DrumHit[],
+    accent: number,
+    delta: number,
+    rest: RestMotion
+  ): void => {
     strike(hits)
     kickFoot.hold()
-    upperBodyNod.step(accent, delta)
+    upperBodyNod.step(accent, delta, rest)
+    // The right foot is on the kick pedal, so the drummer keeps time with the left.
+    tapFoot.quaternion.copy(tapFootRest).multiply(footTurn.setFromAxisAngle(X_AXIS, rest.toeLift))
     secondsSinceKick += delta
     secondsSinceStroke += delta
     torso.step(Math.max(strokeDepth(secondsSinceStroke), strokeDepth(secondsSinceKick)), delta)
     kit.pressPedal(strokeDepth(secondsSinceKick))
+    kit.swingCymbals(delta)
     kickFoot.foot.quaternion
       .copy(kickFoot.footRest)
       .multiply(

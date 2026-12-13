@@ -65,6 +65,8 @@ import type {
   SoundingNote,
   StringedInstrument,
   NodStyle,
+  PlayFrame,
+  RestMotion,
   StringedInstrumentSpec
 } from './types'
 
@@ -459,18 +461,9 @@ export type StringPlayerRig = {
   /**
    * Poses the character for one frame.
    * @param notes - The notes the instrument plays now, lowest first
-   * @param accent - How hard the whole mix hit since the last frame, from 0 to 1
-   * @param delta - Seconds since the last frame
-   * @param isWaiting - Whether the song is still loading, which holds the waiting pose
-   * @param isSlap - Whether the song is slapped rather than plucked
+   * @param frame - What the player hears and is told this frame
    */
-  update: (
-    notes: readonly SoundingNote[],
-    accent: number,
-    delta: number,
-    isWaiting: boolean,
-    isSlap: boolean
-  ) => void
+  update: (notes: readonly SoundingNote[], frame: PlayFrame) => void
 }
 
 const smoothstep = (value: number): number => {
@@ -593,9 +586,10 @@ export const createStringPlayerRig = (
    * normalized follower.
    * @param accent - How hard the mix hit since the last frame, from 0 to 1
    * @param delta - Seconds since the last frame
+   * @param rest - How the player keeps time when quiet
    */
-  const nodToAudio = (accent: number, delta: number): void => {
-    legBounce.bend(upperBodyNod.step(accent, delta) * nodStyle.knees)
+  const nodToAudio = (accent: number, delta: number, rest: RestMotion): void => {
+    legBounce.bend(upperBodyNod.step(accent, delta, rest) * nodStyle.knees, rest.toeLift)
   }
 
   const playFrets = (note: SoundingNote | undefined, delta: number): void => {
@@ -676,13 +670,8 @@ export const createStringPlayerRig = (
     if (heldPick) layPickFlat(heldPick, instrument)
   }
 
-  const update = (
-    notes: readonly SoundingNote[],
-    accent: number,
-    delta: number,
-    isWaiting: boolean,
-    isSlap: boolean
-  ): void => {
+  const update = (notes: readonly SoundingNote[], frame: PlayFrame): void => {
+    const { accent, delta, isWaiting, isSlap, rest } = frame
     const [note] = notes
     const isOnset = note !== undefined && note.progress < previousProgress
     previousProgress = note ? note.progress : 1
@@ -692,7 +681,7 @@ export const createStringPlayerRig = (
       pluckingSlot = choosePluckSlot(pluckingSlot, secondsSinceOnset)
       secondsSinceOnset = 0
     }
-    nodToAudio(accent, delta)
+    nodToAudio(accent, delta, rest)
     if (note) {
       fingering = fingeringForNotes(
         notes.map(({ midiNote }) => midiNote),

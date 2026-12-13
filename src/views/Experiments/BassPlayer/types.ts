@@ -229,6 +229,10 @@ export type DrumKitModel = {
    * @param target - Written with the point
    */
   hitPoint: (piece: Exclude<DrumPiece, 'kick'>, target: THREE.Vector3) => THREE.Vector3
+  /** Sets a struck cymbal rocking; drums stay put. */
+  ring: (piece: Exclude<DrumPiece, 'kick'>) => void
+  /** Carries the rocking cymbals on by one frame. */
+  swingCymbals: (delta: number) => void
   /**
    * Moves the kick pedal's beater and footplate.
    * @param depth - How far the pedal is pressed, from 0 at rest to 1 on the strike
@@ -256,4 +260,25 @@ export type NodStyle = {
   ownWeight: number
   kickWeight: number
   otherWeight: number
+}
+
+/** How a quiet player keeps time: how far into it they are, their raised toes and their nod. */
+export type RestMotion = {
+  amount: number
+  toeLift: number
+  nod: number
+}
+
+/** What a string player hears and is told in one frame. */
+export type PlayFrame = {
+  /** How hard the whole mix hit since the last frame, from 0 to 1 */
+  accent: number
+  /** Seconds since the last frame */
+  delta: number
+  /** Whether the song is still loading, which holds the waiting pose */
+  isWaiting: boolean
+  /** Whether the song is slapped rather than plucked */
+  isSlap: boolean
+  /** How the player keeps time when quiet */
+  rest: RestMotion
 }

@@ -898,3 +898,20 @@ export const TORSO_MOTION = {
   settleSeconds: 1.1,
   lean: 0.07
 }
+
+/** A player quiet for this long, in seconds, while the song plays starts keeping time. */
+export const REST_AFTER_SECONDS = 1.5
+/** How quickly a resting player eases into keeping time and back, per second. */
+export const REST_BLEND_SPEED = 3
+/** Foot taps in one cycle of the song, which is a bar. */
+export const REST_BEATS_PER_CYCLE = 4
+/** How far the tapping toes lift, in radians. */
+export const REST_TAP_ANGLE = 0.3
+/** Slow nods in a nodding cycle, and how many cycles go by for each nodding one. */
+export const REST_NODS_PER_CYCLE = 2
+export const REST_NOD_EVERY_CYCLES = 4
+
+/** A struck cymbal tips by up to this many radians, swinging this often and dying down this fast. */
+export const CYMBAL_ROCK_ANGLE = 0.22
+export const CYMBAL_ROCK_FREQUENCY = 3.5
+export const CYMBAL_ROCK_DECAY = 2.8

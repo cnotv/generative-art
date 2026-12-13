@@ -18,6 +18,7 @@ import { useSceneViewStore } from '@/stores/sceneView'
 import LoadingOverlay from '@/components/LoadingOverlay.vue'
 import { drumPieceOfSound, readDrumHits } from './drumHits'
 import { createDrummerRig } from './drummerRig'
+import { createRestTime } from './restTime'
 import { accentWeights, readAudioAccent, readSoundingNotes } from './fretboard'
 import { buildStageLamps } from './stageLamps'
 import { buildStringedInstrument } from './stringedInstrument'
@@ -287,10 +288,18 @@ onMounted(async () => {
         ],
         Promise.resolve([])
       )
-      const players = characters.map(({ member, character }) => {
+      const players = characters.map(({ member, character }, turn) => {
+        const restTime = createRestTime(turn)
         if (member === 'drums') {
           const drummer = createDrummerRig(character, NOD_STYLES.drums)
-          return { member, character, extras: [drummer.kit.group], drummer, strings: null }
+          return {
+            member,
+            character,
+            extras: [drummer.kit.group],
+            drummer,
+            strings: null,
+            restTime
+          }
         }
         const spec = member === 'bass' ? BASS_SPEC : GUITAR_SPEC
         const instrument = buildStringedInstrument(
@@ -298,7 +307,7 @@ onMounted(async () => {
           member === 'bass' ? spec.colors.body : GUITAR_BODY_COLORS[member]
         )
         const strings = createStringPlayerRig(character, instrument, spec, NOD_STYLES[member])
-        return { member, character, extras: [], drummer: null, strings }
+        return { member, character, extras: [], drummer: null, strings, restTime }
       })
       const timelineManager = createTimelineManager()
       // Each player nods to their own mix: their part, then the kick, then the rest.
@@ -318,7 +327,7 @@ onMounted(async () => {
           stageLamps.update(delta)
           const standing = BAND_MEMBERS.filter((member) => member !== 'drums' && isOnStage(member))
           const lineup = STRING_PLAYER_LINEUPS[standing.length - 1]
-          players.forEach(({ member, character, extras, drummer, strings }) => {
+          players.forEach(({ member, character, extras, drummer, strings, restTime }) => {
             const onStage = isOnStage(member)
             character.visible = onStage
             extras.forEach((extra) => (extra.visible = onStage))
@@ -334,14 +343,21 @@ onMounted(async () => {
               )
             )
             accentsCountedUntil.set(member, countedUntil)
-            drummer?.update(drums.hits, accent, delta)
-            strings?.update(
-              readSoundingNotes(haps, cycle, ownSounds),
+            const notes = strings ? readSoundingNotes(haps, cycle, ownSounds) : []
+            const rest = restTime(
+              strings ? notes.length > 0 : drums.hits.length > 0,
+              isPlaying && !isLoadingSong,
+              cycle,
+              delta
+            )
+            drummer?.update(drums.hits, accent, delta, rest)
+            strings?.update(notes, {
               accent,
               delta,
-              isLoadingSong && member === signaler,
-              Boolean(song.isSlap)
-            )
+              isWaiting: isLoadingSong && member === signaler,
+              isSlap: Boolean(song.isSlap),
+              rest
+            })
           })
         }
       })
