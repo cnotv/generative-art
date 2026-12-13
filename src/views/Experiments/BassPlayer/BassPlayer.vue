@@ -16,26 +16,40 @@ import {
 } from '@/stores/viewConfig'
 import { useSceneViewStore } from '@/stores/sceneView'
 import LoadingOverlay from '@/components/LoadingOverlay.vue'
-import { buildBassModel } from './bassModel'
-import { createBassPlayerRig } from './bassPlayerRig'
-import type { BassPlayerRig } from './bassPlayerRig'
-import { loadCharacter } from './loadCharacter'
-import { readAudioAccent, readSoundingBassNotes } from './fretboard'
+import { drumPieceOfSound, readDrumHits } from './drumHits'
+import { createDrummerRig } from './drummerRig'
+import { createRestTime } from './restTime'
+import { accentWeights, readAudioAccent, readSoundingNotes } from './fretboard'
 import { buildStageLamps } from './stageLamps'
+import { buildStringedInstrument } from './stringedInstrument'
+import { createStringPlayerRig } from './stringPlayerRig'
+import type { StringPlayerRig } from './stringPlayerRig'
+import { loadCharacter } from './loadCharacter'
+import type { BandMember, BandSong } from './types'
 import {
   AUTOPLAY_BY_DEFAULT,
   AUTOPLAY_QUERY,
-  BASS_SONGS,
+  BAND_MEMBERS,
+  BAND_MEMBER_LABELS,
+  BAND_QUERY,
+  BAND_SONGS,
+  BASS_SPEC,
   BUILT_IN_CHARACTER,
   CHARACTER_FILE_TYPE,
   CHARACTER_MODEL_PATH,
   CHARACTER_SCALE,
   DEFAULT_SONG_ID,
+  DRUMMER_POSITION,
+  GUITAR_BODY_COLORS,
+  GUITAR_SPEC,
+  NOD_STYLES,
   REPO_CHARACTERS,
   SETUP_CONFIG,
   SONG_QUERY,
   STAGE_FADE,
-  VIEW_TARGET
+  STRING_PLAYER_LINEUPS,
+  VIEW_TARGET,
+  WAITING_SIGNAL_PREFERENCE
 } from './config'
 
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -53,10 +67,35 @@ const handleProgress = (progress: LoadProgress): void => {
   loadingDetail.value = progress.detail
 }
 
-const playableSongs = BASS_SONGS.flatMap((bassSong) => {
-  const song = STRUDEL_SONGS.find((candidate) => candidate.id === bassSong.id)
-  return song ? [{ ...bassSong, label: song.label, code: song.code }] : []
+const playableSongs = BAND_SONGS.flatMap((bandSong) => {
+  const song = STRUDEL_SONGS.find((candidate) => candidate.id === bandSong.id)
+  return song ? [{ ...bandSong, label: song.label, code: song.code }] : []
 })
+
+const GUITAR_PART: Partial<Record<BandMember, number>> = { guitar1: 0, guitar2: 1 }
+
+/**
+ * The sounds a member plays in a song; none when the song has no part for them.
+ * @param song - The song
+ * @param member - The band member
+ * @returns The sounds of that member's part
+ */
+const soundsOf = (song: BandSong, member: BandMember): readonly string[] => {
+  if (member === 'bass') return [song.bassSound]
+  if (member === 'drums') return []
+  return song.guitarSounds[GUITAR_PART[member] ?? 0] ?? []
+}
+
+/**
+ * The members a song has a part for: a guitarist per guitar part, the bassist, the drummer
+ * when it has drums.
+ * @param song - The song
+ * @returns The members it can put on stage, in the controls' order
+ */
+const membersOf = (song: BandSong): BandMember[] =>
+  BAND_MEMBERS.filter((member) =>
+    member === 'drums' ? song.hasDrums : soundsOf(song, member).length > 0
+  )
 
 const queriedSong = route.query[SONG_QUERY]
 const initialSongId = playableSongs.some(({ id }) => id === queriedSong)
@@ -67,14 +106,19 @@ const shouldAutoplay =
     ? AUTOPLAY_BY_DEFAULT
     : route.query[AUTOPLAY_QUERY] === 'true'
 
+const queriedBand = route.query[BAND_QUERY]
+const initialBand = typeof queriedBand === 'string' ? queriedBand.split(',') : [...BAND_MEMBERS]
 const reactiveConfig = createReactiveConfig({
   song: initialSongId,
+  guitar1: initialBand.includes('guitar1'),
+  bass: initialBand.includes('bass'),
+  guitar2: initialBand.includes('guitar2'),
+  drums: initialBand.includes('drums'),
   character: BUILT_IN_CHARACTER,
   characterFile: '',
   /** Every file of a picked folder, object URL by name. */
   characterFolder: {} as Record<string, string>
 })
-let chosenSong = initialSongId
 let seenFile = ''
 let seenFolder = ''
 
@@ -88,6 +132,55 @@ let playbackLoading: Promise<StrudelPlayback> | null = null
 
 const currentSong = () =>
   playableSongs.find((song) => song.id === reactiveConfig.value.song) ?? playableSongs[0]
+
+/**
+ * Whether a member is on stage: picked in the controls, and given a part by the song.
+ * @param member - The band member
+ * @returns True when they play
+ */
+const isOnStage = (member: BandMember): boolean => {
+  const song = currentSong()
+  return Boolean(song && reactiveConfig.value[member] && membersOf(song).includes(member))
+}
+
+/**
+ * The one player who signals to wait while the song loads: the first on stage in the order of
+ * preference.
+ * @returns The member, or nothing when no string player is on stage
+ */
+const signalingMember = (): BandMember | undefined => WAITING_SIGNAL_PREFERENCE.find(isOnStage)
+
+/**
+ * The controls: the song, a checkbox for every member the song has a part for, play and stop.
+ * @param song - The song chosen
+ * @returns The schema the config panel draws
+ */
+const buildSchema = (song: BandSong | undefined) => ({
+  song: {
+    label: 'Song',
+    component: 'ButtonSelector',
+    options: playableSongs.map(({ id, label }) => ({ value: id, label }))
+  },
+  ...Object.fromEntries(
+    (song ? membersOf(song) : []).map((member) => [
+      member,
+      { label: BAND_MEMBER_LABELS[member], boolean: true }
+    ])
+  ),
+  play: { label: 'Play', callback: 'play' },
+  stop: { label: 'Stop', callback: 'stop' },
+  character: {
+    label: 'Bass character',
+    options: [
+      { value: BUILT_IN_CHARACTER, label: 'Built-in' },
+      ...REPO_CHARACTERS,
+      ...loadedCharacters
+    ],
+    sectionStart: true
+  },
+  characterFile: { label: 'Load VRM, GLB or FBX', file: CHARACTER_FILE_TYPE },
+  characterFolder: { label: 'Load FBX folder', file: '', folder: true }
+})
 
 /**
  * Loads Strudel once. The promise is what is kept, not its result, so a second Play pressed while
@@ -151,45 +244,20 @@ function playOnTap(): void {
   if (!isPlaying || isLoadingSong) void play()
 }
 
-type Player = { model: THREE.Object3D; rig: BassPlayerRig }
+type Bassist = { character: THREE.Object3D; strings: StringPlayerRig }
 
-/** Every character standing on stage, by the Character control's value; only one is shown. */
-const players = new Map<string, Player>()
+/** Every character that can hold the bass, by the Character control's value; one is shown. */
+const bassists = new Map<string, Bassist>()
 const loadedCharacters: { value: string; label: string }[] = []
 let addCharacter: ((url: string, textures: Record<string, string>) => Promise<void>) | null = null
-
-const readSchema = () => ({
-  song: {
-    label: 'Song',
-    component: 'ButtonSelector',
-    options: playableSongs.map(({ id, label }) => ({ value: id, label }))
-  },
-  play: { label: 'Play', callback: 'play' },
-  stop: { label: 'Stop', callback: 'stop' },
-  character: {
-    label: 'Character',
-    options: [
-      { value: BUILT_IN_CHARACTER, label: 'Built-in' },
-      ...REPO_CHARACTERS,
-      ...loadedCharacters
-    ],
-    sectionStart: true
-  },
-  characterFile: { label: 'Load VRM, GLB or FBX', file: CHARACTER_FILE_TYPE },
-  characterFolder: { label: 'Load FBX folder', file: '', folder: true }
-})
-
-/** The character on stage: the chosen one, once it has loaded. */
+/** The bassist on stage: the chosen one, once it has loaded. */
 let shownCharacter = BUILT_IN_CHARACTER
 /** Characters on their way, so a second pick of one waits for the first. */
 const arriving = new Map<string, Promise<void>>()
 
 const showCharacter = (): void => {
   const { character } = reactiveConfig.value
-  if (players.has(character)) shownCharacter = character
-  players.forEach(({ model }, id) => {
-    model.visible = id === shownCharacter
-  })
+  if (bassists.has(character)) shownCharacter = character
 }
 
 /**
@@ -203,7 +271,7 @@ const showPickedCharacter = async (
 ): Promise<void> => {
   if (!addCharacter) return
   reactiveConfig.value.character = url
-  if (!players.has(url)) {
+  if (!bassists.has(url)) {
     const arrival = arriving.get(url) ?? addCharacter(url, textures)
     arriving.set(url, arrival)
     await arrival.finally(() => arriving.delete(url))
@@ -218,11 +286,11 @@ const pickCharacter = (url: string, textures: Record<string, string> = {}): void
   })
 }
 
-/** A new song takes over at once when one is already playing, and the link keeps the choice. */
-const handleConfigChange = (): void => {
-  const { song, character, characterFile, characterFolder } = reactiveConfig.value
+/** Loads whatever the character controls now ask for. */
+const followCharacterControls = (): void => {
+  const { character, characterFile, characterFolder } = reactiveConfig.value
   showCharacter()
-  if (REPO_CHARACTERS.some(({ value }) => value === character) && !players.has(character)) {
+  if (REPO_CHARACTERS.some(({ value }) => value === character) && !bassists.has(character)) {
     pickCharacter(character)
   }
   // An FBX folder may hold the same character as a VRM too: the FBX is what the folder is for.
@@ -235,9 +303,27 @@ const handleConfigChange = (): void => {
   if (folderUrl && folderUrl !== seenFolder) pickCharacter(folderUrl, characterFolder)
   seenFile = characterFile
   seenFolder = folderUrl
-  if (song === chosenSong) return
-  chosenSong = song
-  void router.replace({ query: { ...route.query, [SONG_QUERY]: song } })
+}
+
+let shownSongId = initialSongId
+
+/**
+ * A new song takes over at once when one is already playing and offers its own band; the link
+ * keeps the song and who is on stage.
+ */
+const handleConfigChange = (): void => {
+  followCharacterControls()
+  const songId = String(reactiveConfig.value.song)
+  void router.replace({
+    query: {
+      ...route.query,
+      [SONG_QUERY]: songId,
+      [BAND_QUERY]: BAND_MEMBERS.filter((member) => reactiveConfig.value[member]).join(',')
+    }
+  })
+  if (songId === shownSongId) return
+  shownSongId = songId
+  updateViewSchema(route.name as string, buildSchema(currentSong()))
   if (isPlaying) void play()
 }
 
@@ -246,10 +332,13 @@ onMounted(async () => {
   // Listening from the start, so a tap while the scene is still loading starts the sound too.
   if (shouldAutoplay)
     TAP_EVENTS.forEach((eventName) => window.addEventListener(eventName, playOnTap, true))
-  registerViewConfig(route.name as string, reactiveConfig, readSchema(), handleConfigChange, {
-    play: () => void play(),
-    stop: () => void stop()
-  })
+  registerViewConfig(
+    route.name as string,
+    reactiveConfig,
+    buildSchema(currentSong()),
+    handleConfigChange,
+    { play: () => void play(), stop: () => void stop() }
+  )
 
   const setupConfig = {
     ...SETUP_CONFIG,
@@ -262,61 +351,142 @@ onMounted(async () => {
     defineSetup: async ({ scene, world, getDelta, animate }) => {
       scene.fog = new THREE.Fog(STAGE_FADE.color, STAGE_FADE.near, STAGE_FADE.far)
       scene.add(stageLamps.group)
-      const character = await getModel(scene, world, CHARACTER_MODEL_PATH, {
-        name: 'bass-player',
-        position: [0, 0, 0],
-        scale: [CHARACTER_SCALE, CHARACTER_SCALE, CHARACTER_SCALE],
-        type: 'fixed',
-        hasGravity: false,
-        castShadow: true,
-        material: 'MeshLambertMaterial',
-        onProgress: handleProgress
-      })
-      // Read before the rig poses any hand: what a loaded character's skeleton is turned to match.
-      character.updateMatrixWorld(true)
+      const loadBandModel = (member: BandMember) =>
+        getModel(scene, world, CHARACTER_MODEL_PATH, {
+          name: `${member}-player`,
+          position: member === 'drums' ? DRUMMER_POSITION : STRING_PLAYER_LINEUPS[2][0],
+          scale: [CHARACTER_SCALE, CHARACTER_SCALE, CHARACTER_SCALE],
+          type: 'fixed',
+          hasGravity: false,
+          castShadow: true,
+          material: 'MeshLambertMaterial',
+          onProgress: handleProgress
+        })
+      // One at a time: the model is cached after the first load, and each clone is cheap.
+      const characters = await BAND_MEMBERS.reduce<
+        Promise<{ member: BandMember; character: Awaited<ReturnType<typeof loadBandModel>> }[]>
+      >(
+        async (loaded, member) => [
+          ...(await loaded),
+          { member, character: await loadBandModel(member) }
+        ],
+        Promise.resolve([])
+      )
+      // Read before a rig poses any hand: what a loaded skeleton is turned to match. Taken from
+      // where the character stands, so a loaded one is measured as if both stood at the middle.
+      const builtInBassist = characters.find(({ member }) => member === 'bass')!.character
+      builtInBassist.updateMatrixWorld(true)
       const restBones = new Map(
-        character.getObjectsByProperty('isBone', true).map((bone) => [
+        builtInBassist.getObjectsByProperty('isBone', true).map((bone) => [
           bone.name,
           {
-            position: bone.getWorldPosition(new THREE.Vector3()),
+            position: bone.getWorldPosition(new THREE.Vector3()).sub(builtInBassist.position),
             orientation: bone.getWorldQuaternion(new THREE.Quaternion())
           }
         ])
       )
-      const addPlayer = (id: string, model: THREE.Object3D): void => {
-        players.set(id, { model, rig: createBassPlayerRig(model, buildBassModel()) })
-      }
-      addPlayer(BUILT_IN_CHARACTER, character)
+      const createBassRig = (model: THREE.Object3D) =>
+        createStringPlayerRig(
+          model,
+          buildStringedInstrument(BASS_SPEC, BASS_SPEC.colors.body),
+          BASS_SPEC,
+          NOD_STYLES.bass
+        )
+      const players = characters.map(({ member, character }, turn) => {
+        const restTime = createRestTime(turn)
+        if (member === 'drums') {
+          const drummer = createDrummerRig(character, NOD_STYLES.drums)
+          return {
+            member,
+            character,
+            extras: [drummer.kit.group],
+            drummer,
+            strings: null,
+            restTime
+          }
+        }
+        const strings =
+          member === 'bass'
+            ? createBassRig(character)
+            : createStringPlayerRig(
+                character,
+                buildStringedInstrument(GUITAR_SPEC, GUITAR_BODY_COLORS[member]),
+                GUITAR_SPEC,
+                NOD_STYLES[member]
+              )
+        return { member, character, extras: [], drummer: null, strings, restTime }
+      })
+      players.forEach(({ member, character, strings }) => {
+        if (member === 'bass' && strings) {
+          bassists.set(BUILT_IN_CHARACTER, { character, strings })
+        }
+      })
       addCharacter = async (url, textures) => {
         const loaded = await loadCharacter(url, textures, restBones)
         const { model, title = `Character ${loadedCharacters.length + 1}` } = loaded
         scene.add(model)
-        addPlayer(url, model)
+        model.visible = false
+        bassists.set(url, { character: model, strings: createBassRig(model) })
         if (REPO_CHARACTERS.some(({ value }) => value === url)) return
         loadedCharacters.push({ value: url, label: title })
-        updateViewSchema(route.name as string, readSchema())
+        updateViewSchema(route.name as string, buildSchema(currentSong()))
       }
       const timelineManager = createTimelineManager()
-      let accentCountedUntil = 0
+      // Each player nods to their own mix: their part, then the kick, then the rest.
+      const accentsCountedUntil = new Map<BandMember, number>()
+      let drumsCountedUntil = 0
       timelineManager.addAction({
-        name: 'Play bass',
+        name: 'Play the band',
         category: 'animation',
         action: () => {
           const song = currentSong()
           const cycle = isPlaying && playback ? playback.readPosition().cycle : 0
-          const notes =
-            song && isPlaying ? readSoundingBassNotes(activeHaps, cycle, song.bassSound) : []
-          const { accent, countedUntil } = readAudioAccent(
-            isPlaying ? activeHaps : [],
-            Math.min(accentCountedUntil, cycle),
-            cycle
-          )
-          accentCountedUntil = countedUntil
+          const haps = isPlaying ? activeHaps : []
+          const drums = readDrumHits(haps, Math.min(drumsCountedUntil, cycle), cycle)
+          drumsCountedUntil = drums.countedUntil
           const delta = getDelta()
+          const signaler = signalingMember()
           stageLamps.update(delta)
-          players
-            .get(shownCharacter)
-            ?.rig.update(notes, accent, delta, isLoadingSong, Boolean(song?.isSlap))
+          const standing = BAND_MEMBERS.filter((member) => member !== 'drums' && isOnStage(member))
+          const lineup = STRING_PLAYER_LINEUPS[standing.length - 1]
+          bassists.forEach(({ character }, id) => {
+            if (id !== shownCharacter) character.visible = false
+          })
+          players.forEach((player) => {
+            const { member, extras, drummer, restTime } = player
+            const { character, strings } =
+              (member === 'bass' && bassists.get(shownCharacter)) || player
+            const onStage = isOnStage(member)
+            character.visible = onStage
+            extras.forEach((extra) => (extra.visible = onStage))
+            if (!onStage || !song) return
+            if (member !== 'drums') character.position.set(...lineup[standing.indexOf(member)])
+            const ownSounds = soundsOf(song, member)
+            const { accent, countedUntil } = readAudioAccent(
+              haps,
+              Math.min(accentsCountedUntil.get(member) ?? 0, cycle),
+              cycle,
+              accentWeights(NOD_STYLES[member], (sound) =>
+                member === 'drums' ? drumPieceOfSound(sound) !== null : ownSounds.includes(sound)
+              )
+            )
+            accentsCountedUntil.set(member, countedUntil)
+            const notes = strings ? readSoundingNotes(haps, cycle, ownSounds) : []
+            const rest = restTime(
+              strings ? notes.length > 0 : drums.hits.length > 0,
+              isPlaying && !isLoadingSong,
+              cycle,
+              delta
+            )
+            drummer?.update(drums.hits, accent, delta, rest)
+            strings?.update(notes, {
+              accent,
+              delta,
+              isWaiting: isLoadingSong && member === signaler,
+              isSlap: Boolean(song.isSlap),
+              rest
+            })
+          })
         }
       })
       animate({ timeline: timelineManager })

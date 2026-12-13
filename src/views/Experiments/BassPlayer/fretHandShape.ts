@@ -13,13 +13,13 @@ import { handPositionFor } from './fretboard'
 import { HAND_POSITIONS } from './handPositions'
 import { fretPressLift } from './plucking'
 import type {
-  BassModel,
+  StringedInstrument,
   FingerTarget,
   Fingering,
   FretPosition,
   FretTouch,
   FrettingFinger,
-  SoundingBassNote
+  SoundingNote
 } from './types'
 
 const FINGER_NAMES: FrettingFinger[] = ['Index', 'Middle', 'Ring', 'Pinky']
@@ -56,7 +56,7 @@ export type FretHandShape = {
    */
   update: (
     fingering: Fingering,
-    note: SoundingBassNote | undefined,
+    note: SoundingNote | undefined,
     delta: number,
     touch?: FretTouch
   ) => void
@@ -70,7 +70,7 @@ export type FretHandShape = {
  * @param bass - The bass being fretted
  * @returns The shape to update every frame and read
  */
-export const createFretHandShape = (bass: BassModel): FretHandShape => {
+export const createFretHandShape = (bass: StringedInstrument): FretHandShape => {
   let heldNote: FretPosition = { stringIndex: 0, fret: 1 }
   let hand = handPositionFor(heldNote, HAND_POSITIONS)
   const fingers: FingerTarget[] = FINGER_NAMES.map((finger, slot) => ({
@@ -91,7 +91,7 @@ export const createFretHandShape = (bass: BassModel): FretHandShape => {
 
   const update = (
     fingering: Fingering,
-    note: SoundingBassNote | undefined,
+    note: SoundingNote | undefined,
     delta: number,
     { isDamped = false, vibrato = 0 }: FretTouch = {}
   ): void => {

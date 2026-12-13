@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { HIPS_BONE, KNEE_BEND_SIGN, KNEE_BOUNCE_BEND, KNEE_REST_BEND, LEG_SIDES } from './config'
+import { turnFootOut } from './footTurnOut'
 
 const X_AXIS = new THREE.Vector3(1, 0, 0)
 /** The shin turns back twice as far as the thigh tips forward, so the foot lands under the hip. */
@@ -40,8 +41,10 @@ export type LegBounce = {
   /**
    * Poses the legs for one frame.
    * @param nod - The rhythm follower's swing, from -1 to 1
+   * @param toeLift - How far the right foot's toes are raised to tap the beat, in radians
+   * @param turnOut - How far the right foot points outward, in radians
    */
-  bend: (nod: number) => void
+  bend: (nod: number, toeLift: number, turnOut: number) => void
 }
 
 /**
@@ -54,15 +57,16 @@ export type LegBounce = {
 export const createLegBounce = (model: THREE.Object3D): LegBounce => {
   const hips = model.getObjectByName(HIPS_BONE)
   if (!hips) throw new Error('The character has no hips bone')
-  // Kept in world space: an imported skeleton's hips may hang off a turned or scaled parent.
+  // Measured in world space, as an imported skeleton's hips may hang off a turned or scaled
+  // parent, and kept relative to the model, which the band's lineup moves about.
   const hipsParent = hips.parent ?? model
   hipsParent.updateWorldMatrix(true, true)
-  const hipsRest = hips.getWorldPosition(new THREE.Vector3())
+  const hipsRest = model.worldToLocal(hips.getWorldPosition(new THREE.Vector3()))
   const lowered = new THREE.Vector3()
   const legs = LEG_SIDES.map((side) => findLeg(model, side))
   const turn = new THREE.Quaternion()
 
-  const bend = (nod: number): void => {
+  const bend = (nod: number, toeLift: number, turnOut: number): void => {
     const angle = KNEE_REST_BEND + (KNEE_BOUNCE_BEND * (nod + 1)) / 2
     const signed = KNEE_BEND_SIGN * angle
     legs.forEach((leg) => {
@@ -72,8 +76,11 @@ export const createLegBounce = (model: THREE.Object3D): LegBounce => {
         .multiply(turn.setFromAxisAngle(X_AXIS, SHIN_TO_THIGH_BEND * signed))
       leg.foot.quaternion.copy(leg.footRest).multiply(turn.setFromAxisAngle(X_AXIS, signed))
     })
-    const [{ length }] = legs
-    lowered.copy(hipsRest).y -= length * (1 - Math.cos(angle))
+    const { length, foot } = legs[LEG_SIDES.indexOf('Right')]
+    foot.quaternion.multiply(turn.setFromAxisAngle(X_AXIS, toeLift))
+    turnFootOut(foot, -turnOut)
+    hipsParent.updateWorldMatrix(true, false)
+    model.localToWorld(lowered.copy(hipsRest)).y -= length * (1 - Math.cos(angle))
     hips.position.copy(hipsParent.worldToLocal(lowered))
   }
 

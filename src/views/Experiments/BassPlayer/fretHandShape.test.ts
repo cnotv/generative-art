@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { buildBassModel } from './bassModel'
+import { buildStringedInstrument } from './stringedInstrument'
 import { createFretHandShape, reachableKnuckle } from './fretHandShape'
 import { handPositionFor } from './fretboard'
 import { HAND_POSITIONS } from './handPositions'
+import { BASS_SPEC } from './config'
 import type { Fingering } from './types'
 
 const SETTLE_SECONDS = 2
@@ -21,7 +22,7 @@ describe('createFretHandShape', () => {
     [2, 4],
     [3, 1]
   ])('settles the pressing fingertip onto string %i fret %i', (stringIndex, fret) => {
-    const bass = buildBassModel()
+    const bass = buildStringedInstrument(BASS_SPEC)
     const shape = createFretHandShape(bass)
 
     shape.update(
@@ -35,7 +36,7 @@ describe('createFretHandShape', () => {
   })
 
   it('spreads the resting fingers one to a fret, in order along the neck', () => {
-    const bass = buildBassModel()
+    const bass = buildStringedInstrument(BASS_SPEC)
     const shape = createFretHandShape(bass)
 
     shape.update(pressing(1, 3), { midiNote: 0, progress: 0.5, cycles: 1 }, SETTLE_SECONDS)
@@ -46,7 +47,7 @@ describe('createFretHandShape', () => {
   })
 
   it('pulls the resting fingers off the strings while a note is held, and lets them settle', () => {
-    const bass = buildBassModel()
+    const bass = buildStringedInstrument(BASS_SPEC)
     const shape = createFretHandShape(bass)
     const restingY = (progress: number): number => {
       shape.update(pressing(1, 3), { midiNote: 0, progress, cycles: 1 }, SETTLE_SECONDS)
@@ -57,7 +58,7 @@ describe('createFretHandShape', () => {
   })
 
   it('bends the pressed string with the vibrato', () => {
-    const bass = buildBassModel()
+    const bass = buildStringedInstrument(BASS_SPEC)
     const shape = createFretHandShape(bass)
 
     shape.update(pressing(1, 3), { midiNote: 0, progress: 0.5, cycles: 1 }, SETTLE_SECONDS, {
@@ -69,7 +70,7 @@ describe('createFretHandShape', () => {
   })
 
   it('keeps the hand where it was through an open string', () => {
-    const bass = buildBassModel()
+    const bass = buildStringedInstrument(BASS_SPEC)
     const shape = createFretHandShape(bass)
     shape.update(pressing(2, 3), { midiNote: 0, progress: 0.5, cycles: 1 }, SETTLE_SECONDS)
     const held = shape.lead.knuckle!.clone()
