@@ -840,7 +840,9 @@ export const STRUM_FOLLOW_SPEED = 22
 export const GUITAR_FRET_HAND_SPEED = 5
 export const GUITAR_FRET_FINGER_SPEED = 12
 /** How far the pick hovers over the strings between strokes, in the instrument's unit. */
-export const STRUM_HOVER_LIFT = 0.01
+export const STRUM_HOVER_LIFT = 0.025
+/** How far past the outer strings of a chord a strum swings on each side, in the instrument's unit. */
+export const STRUM_OVERSHOOT = 0.045
 
 /** The band's name, arched across the kick drum's front head in black script. */
 export const KICK_LOGO = {

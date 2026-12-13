@@ -31,6 +31,7 @@ import {
   RIGHT_ELBOW_POLE,
   STRUM_FOLLOW_SPEED,
   STRUM_MIN_SECONDS,
+  STRUM_OVERSHOOT,
   STRUM_SECONDS,
   STRUM_HOVER_LIFT,
   RIGHT_HAND_BONE,
@@ -485,7 +486,7 @@ const hoverAfterStroke = (stroke: number): number =>
 
 /**
  * Writes where a strum starts and ends: across the lowest to the highest string the chord uses,
- * or a short stroke across the one string when a single note sounds.
+ * swinging past them on both sides.
  * @param instrument - The instrument
  * @param positions - Every sounding note's string and fret
  * @param fallbackString - The string to strum when nothing sounds
@@ -502,11 +503,10 @@ const writeStrumEnds = (
   const strings = positions.map(({ stringIndex }) => stringIndex)
   const lowest = strings.length > 0 ? Math.min(...strings) : fallbackString
   const highest = strings.length > 0 ? Math.max(...strings) : fallbackString
-  const reach = lowest === highest ? PLUCK_DEPTH : 0
   instrument.pluckPoint(lowest, start)
   instrument.pluckPoint(highest, end)
-  start.y += reach
-  end.y -= reach
+  start.y += STRUM_OVERSHOOT
+  end.y -= STRUM_OVERSHOOT
 }
 
 const pluckSweep = (progress: number): number =>
