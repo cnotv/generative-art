@@ -8,20 +8,30 @@ import { createTimelineManager } from '@webgamekit/animation'
 import { loadDefaultStrudelPlayback } from '@webgamekit/strudel-editor'
 import { STRUDEL_SONGS } from '@webgamekit/strudel-editor/helpers'
 import type { StrudelPlayback } from '@webgamekit/strudel-editor'
-import { createReactiveConfig, registerViewConfig, unregisterViewConfig } from '@/stores/viewConfig'
+import {
+  createReactiveConfig,
+  registerViewConfig,
+  unregisterViewConfig,
+  updateViewSchema
+} from '@/stores/viewConfig'
 import { useSceneViewStore } from '@/stores/sceneView'
 import LoadingOverlay from '@/components/LoadingOverlay.vue'
 import { buildBassModel } from './bassModel'
 import { createBassPlayerRig } from './bassPlayerRig'
+import type { BassPlayerRig } from './bassPlayerRig'
+import { loadCharacter } from './loadCharacter'
 import { readAudioAccent, readSoundingBassNotes } from './fretboard'
 import { buildStageLamps } from './stageLamps'
 import {
   AUTOPLAY_BY_DEFAULT,
   AUTOPLAY_QUERY,
   BASS_SONGS,
+  BUILT_IN_CHARACTER,
+  CHARACTER_FILE_TYPE,
   CHARACTER_MODEL_PATH,
   CHARACTER_SCALE,
   DEFAULT_SONG_ID,
+  HIPS_BONE,
   SETUP_CONFIG,
   SONG_QUERY,
   STAGE_FADE,
@@ -57,7 +67,16 @@ const shouldAutoplay =
     ? AUTOPLAY_BY_DEFAULT
     : route.query[AUTOPLAY_QUERY] === 'true'
 
-const reactiveConfig = createReactiveConfig({ song: initialSongId })
+const reactiveConfig = createReactiveConfig({
+  song: initialSongId,
+  character: BUILT_IN_CHARACTER,
+  characterFile: '',
+  /** Every file of a picked folder, object URL by name. */
+  characterFolder: {} as Record<string, string>
+})
+let chosenSong = initialSongId
+let seenFile = ''
+let seenFolder = ''
 
 /** Written by Strudel's drawer every frame and read by the animation loop, so kept out of Vue. */
 let activeHaps: unknown[] = []
@@ -132,9 +151,74 @@ function playOnTap(): void {
   if (!isPlaying || isLoadingSong) void play()
 }
 
+type Player = { model: THREE.Object3D; rig: BassPlayerRig }
+
+/** Every character standing on stage, by the Character control's value; only one is shown. */
+const players = new Map<string, Player>()
+const loadedCharacters: { value: string; label: string }[] = []
+let addCharacter: ((url: string, textures: Record<string, string>) => Promise<void>) | null = null
+
+const readSchema = () => ({
+  song: {
+    label: 'Song',
+    component: 'ButtonSelector',
+    options: playableSongs.map(({ id, label }) => ({ value: id, label }))
+  },
+  play: { label: 'Play', callback: 'play' },
+  stop: { label: 'Stop', callback: 'stop' },
+  character: {
+    label: 'Character',
+    component: 'ButtonSelector',
+    options: [{ value: BUILT_IN_CHARACTER, label: 'Built-in' }, ...loadedCharacters],
+    sectionStart: true
+  },
+  characterFile: { label: 'Load VRM, GLB or FBX', file: CHARACTER_FILE_TYPE },
+  characterFolder: { label: 'Load FBX folder', file: '', folder: true }
+})
+
+const showCharacter = (): void =>
+  players.forEach(({ model }, id) => {
+    model.visible = id === reactiveConfig.value.character
+  })
+
+/**
+ * Brings a picked file on stage and hands the Character control over to it.
+ * @param url - The model's object URL
+ * @param textures - The object URL of each texture picked with it, by file name
+ */
+const showPickedCharacter = async (
+  url: string,
+  textures: Record<string, string> = {}
+): Promise<void> => {
+  if (!addCharacter) return
+  if (!players.has(url)) await addCharacter(url, textures)
+  reactiveConfig.value.character = url
+  showCharacter()
+}
+
+const pickCharacter = (url: string, textures: Record<string, string> = {}): void => {
+  void showPickedCharacter(url, textures).catch((error: unknown) => {
+    window.alert(error instanceof Error ? error.message : 'The character could not be loaded')
+  })
+}
+
 /** A new song takes over at once when one is already playing, and the link keeps the choice. */
 const handleConfigChange = (): void => {
-  void router.replace({ query: { ...route.query, [SONG_QUERY]: reactiveConfig.value.song } })
+  const { song, characterFile, characterFolder } = reactiveConfig.value
+  showCharacter()
+  // An FBX folder may hold the same character as a VRM too: the FBX is what the folder is for.
+  const folderNames = Object.keys(characterFolder)
+  const folderModel =
+    folderNames.find((name) => /\.fbx$/i.test(name)) ??
+    folderNames.find((name) => /\.(glb|vrm)$/i.test(name))
+  const folderUrl = folderModel ? characterFolder[folderModel] : ''
+  if (characterFile && characterFile !== seenFile) pickCharacter(characterFile)
+  if (folderUrl && folderUrl !== seenFolder) pickCharacter(folderUrl, characterFolder)
+  seenFile = characterFile
+  seenFolder = folderUrl
+  if (song === chosenSong) return
+  chosenSong = song
+  void router.replace({ query: { ...route.query, [SONG_QUERY]: song } })
   if (isPlaying) void play()
 }
 
@@ -143,21 +227,10 @@ onMounted(async () => {
   // Listening from the start, so a tap while the scene is still loading starts the sound too.
   if (shouldAutoplay)
     TAP_EVENTS.forEach((eventName) => window.addEventListener(eventName, playOnTap, true))
-  registerViewConfig(
-    route.name as string,
-    reactiveConfig,
-    {
-      song: {
-        label: 'Song',
-        component: 'ButtonSelector',
-        options: playableSongs.map(({ id, label }) => ({ value: id, label }))
-      },
-      play: { label: 'Play', callback: 'play' },
-      stop: { label: 'Stop', callback: 'stop' }
-    },
-    handleConfigChange,
-    { play: () => void play(), stop: () => void stop() }
-  )
+  registerViewConfig(route.name as string, reactiveConfig, readSchema(), handleConfigChange, {
+    play: () => void play(),
+    stop: () => void stop()
+  })
 
   const setupConfig = {
     ...SETUP_CONFIG,
@@ -180,8 +253,27 @@ onMounted(async () => {
         material: 'MeshLambertMaterial',
         onProgress: handleProgress
       })
-      const bass = buildBassModel()
-      const rig = createBassPlayerRig(character, bass)
+      // Read before the rig poses any hand: what a loaded character's skeleton is turned to match.
+      character.updateMatrixWorld(true)
+      const restOrientations = new Map(
+        character
+          .getObjectsByProperty('isBone', true)
+          .map((bone) => [bone.name, bone.getWorldQuaternion(new THREE.Quaternion())])
+      )
+      const hipsHeight =
+        character.getObjectByName(HIPS_BONE)?.getWorldPosition(new THREE.Vector3()).y ?? 0
+      const addPlayer = (id: string, model: THREE.Object3D): void => {
+        players.set(id, { model, rig: createBassPlayerRig(model, buildBassModel()) })
+      }
+      addPlayer(BUILT_IN_CHARACTER, character)
+      addCharacter = async (url, textures) => {
+        const loaded = await loadCharacter(url, textures, restOrientations, hipsHeight)
+        const { model, title = `Character ${loadedCharacters.length + 1}` } = loaded
+        scene.add(model)
+        addPlayer(url, model)
+        loadedCharacters.push({ value: url, label: title })
+        updateViewSchema(route.name as string, readSchema())
+      }
       const timelineManager = createTimelineManager()
       let accentCountedUntil = 0
       timelineManager.addAction({
@@ -200,7 +292,9 @@ onMounted(async () => {
           accentCountedUntil = countedUntil
           const delta = getDelta()
           stageLamps.update(delta)
-          rig.update(notes, accent, delta, isLoadingSong, Boolean(song?.isSlap))
+          players
+            .get(reactiveConfig.value.character)
+            ?.rig.update(notes, accent, delta, isLoadingSong, Boolean(song?.isSlap))
         }
       })
       animate({ timeline: timelineManager })
@@ -216,6 +310,7 @@ onUnmounted(() => {
   void stop()
   store.cleanup()
   stageLamps.dispose()
+  loadedCharacters.forEach(({ value }) => URL.revokeObjectURL(value))
   unregisterViewConfig(route.name as string)
 })
 </script>

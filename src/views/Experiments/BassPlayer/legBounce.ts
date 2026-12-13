@@ -15,6 +15,9 @@ type Leg = {
   length: number
 }
 
+const worldDistance = (from: THREE.Object3D, to: THREE.Object3D): number =>
+  from.getWorldPosition(new THREE.Vector3()).distanceTo(to.getWorldPosition(new THREE.Vector3()))
+
 const findLeg = (model: THREE.Object3D, side: (typeof LEG_SIDES)[number]): Leg => {
   const [thigh, shin, foot] = ['UpLeg', 'Leg', 'Foot'].map((part) => {
     const bone = model.getObjectByName(`mixamorig${side}${part}`)
@@ -28,7 +31,7 @@ const findLeg = (model: THREE.Object3D, side: (typeof LEG_SIDES)[number]): Leg =
     thighRest: thigh.quaternion.clone(),
     shinRest: shin.quaternion.clone(),
     footRest: foot.quaternion.clone(),
-    length: shin.position.length() + foot.position.length()
+    length: worldDistance(thigh, shin) + worldDistance(shin, foot)
   }
 }
 
@@ -51,7 +54,11 @@ export type LegBounce = {
 export const createLegBounce = (model: THREE.Object3D): LegBounce => {
   const hips = model.getObjectByName(HIPS_BONE)
   if (!hips) throw new Error('The character has no hips bone')
-  const hipsRestY = hips.position.y
+  // Kept in world space: an imported skeleton's hips may hang off a turned or scaled parent.
+  const hipsParent = hips.parent ?? model
+  hipsParent.updateWorldMatrix(true, true)
+  const hipsRest = hips.getWorldPosition(new THREE.Vector3())
+  const lowered = new THREE.Vector3()
   const legs = LEG_SIDES.map((side) => findLeg(model, side))
   const turn = new THREE.Quaternion()
 
@@ -66,7 +73,8 @@ export const createLegBounce = (model: THREE.Object3D): LegBounce => {
       leg.foot.quaternion.copy(leg.footRest).multiply(turn.setFromAxisAngle(X_AXIS, signed))
     })
     const [{ length }] = legs
-    hips.position.y = hipsRestY - length * (1 - Math.cos(angle))
+    lowered.copy(hipsRest).y -= length * (1 - Math.cos(angle))
+    hips.position.copy(hipsParent.worldToLocal(lowered))
   }
 
   return { bend }

@@ -20,6 +20,8 @@ export type ControlSchema = {
   bezier?: boolean
   /** File input — value is the `accept` attribute (e.g. `'image/*'`). Config stores the object URL. */
   file?: string
+  /** A file input that picks a whole folder; config stores each file's object URL by name. */
+  folder?: boolean
   label?: string
   options?: string[] | ControlOption[]
   component?: string

@@ -38,6 +38,7 @@ const isControlSchema = (object: any): object is ControlSchema => {
     'color',
     'bezier',
     'file',
+    'folder',
     'label',
     'options',
     'component',
@@ -117,9 +118,15 @@ const handleCheckboxUpdate = (path: string, value: boolean) => {
 
 const handleFileUpdate = (path: string, event: Event) => {
   const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (!file) return
-  props.onUpdate(path, URL.createObjectURL(file))
+  const files = [...(input.files ?? [])]
+  if (files.length === 0) return
+  // A folder gives every file's object URL by name; a single file just its own.
+  props.onUpdate(
+    path,
+    input.webkitdirectory
+      ? Object.fromEntries(files.map((file) => [file.name, URL.createObjectURL(file)]))
+      : URL.createObjectURL(files[0])
+  )
 }
 
 const handleSelectUpdate = (path: string, value: string) => {
@@ -274,7 +281,7 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
           {{ control.schema.label ?? formatLabel(control.key) }}
           <div class="config-controls__file-row">
             <img
-              v-if="getValue(control.path)"
+              v-if="getValue(control.path) && control.schema.file.startsWith('image')"
               :src="getValue(control.path)"
               class="config-controls__file-preview"
               alt="Texture preview"
@@ -282,6 +289,7 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
             <input
               type="file"
               :accept="control.schema.file"
+              :webkitdirectory="control.schema.folder"
               class="config-controls__file-input"
               @change="handleFileUpdate(control.path, $event)"
             />

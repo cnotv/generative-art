@@ -7,7 +7,7 @@ sidebar_position: 133
 :::note Source files
 
 `src/views/Experiments/BassPlayer/BassPlayer.vue`, `bassPlayerRig.ts`, `bassModel.ts`,
-`fretboard.ts`, `handPositions.ts`, `config.ts`, `types.ts`.
+`loadCharacter.ts`, `fretboard.ts`, `handPositions.ts`, `config.ts`, `types.ts`.
 
 :::
 
@@ -272,3 +272,31 @@ same way from their own knuckles, which keeps them as far apart as the hand hold
 Fully parallel fingers then read as a closed, frozen hand. The resting tips now lean part of the
 way toward a fret each, which keeps them in order while opening the hand, and they curl away
 from the string as another finger presses, the little finger most, then settle as it lets go.
+
+## Another body for the same bassist
+
+The Character control takes a VRM, GLB or FBX model from the visitor's own disk. Nothing is uploaded or
+committed, which matters because character licences often allow using a model but not passing
+it on, and this repository and its previews are public.
+
+```mermaid
+flowchart LR
+  A[VRM humanoid map] --> B[Rename to Mixamo bone names]
+  B --> C[Face the audience, match hip height]
+  C --> D[Turn each bone's axes to the built-in rest pose]
+  D --> E[Bind the skin again]
+  E --> F[The same bass rig]
+```
+
+The rig was written against one Mixamo skeleton: fingers curl about their own local axis, and
+knees and neck bend about theirs. A VRM skeleton has every bone's axes aligned with the world,
+so driving it unchanged would curl fingers sideways. Rather than teach every solver a second
+convention, the loaded skeleton is rewritten once: each joint stays where it is and only its
+axes turn, then the skin is bound again so nothing deforms.
+
+A VRM says which bone is which. A GLB or FBX does not, so its bones are matched by name, for
+VRoid, Mixamo and the plain English names VRChat tools export. A skeleton with only two spine
+bones gets a third marked in, and missing fingertips are added. The FBX export keeps textures in
+a separate folder that a single file pick cannot reach, so the folder control takes the whole
+character folder and matches textures to the model by file name, or by the short name VRoid files get renamed to. Only VRM 0 is read by its map:
+version 1 falls back to the names.

@@ -123,3 +123,6 @@ export type BassModel = {
 
 /** How hard the mix hit, and the latest sound start counted toward it, in cycles. */
 export type AudioAccent = { accent: number; countedUntil: number }
+
+/** One joint of a VRM file's humanoid map: what it is and the node that is it. */
+export type VrmHumanBone = { humanBone: string; node: THREE.Object3D }

@@ -292,12 +292,14 @@ export type BassPlayerRig = {
    * @param accent - How hard the whole mix hit since the last frame, from 0 to 1
    * @param delta - Seconds since the last frame
    * @param isWaiting - Whether the song is still loading, which holds the waiting pose
+   * @param isSlap - Whether the song is slapped rather than plucked
    */
   update: (
     notes: readonly SoundingBassNote[],
     accent: number,
     delta: number,
-    isWaiting: boolean
+    isWaiting: boolean,
+    isSlap: boolean
   ) => void
 }
 
