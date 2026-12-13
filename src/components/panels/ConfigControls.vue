@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Play, SkipBack, SkipForward, Square } from 'lucide-vue-next'
+import { FolderUp, Play, SkipBack, SkipForward, Square, Upload } from 'lucide-vue-next'
 import IconButton from '@/components/IconButton.vue'
 import { Slider } from '@/components/ui/slider'
 import { Input } from '@/components/ui/input'
@@ -47,6 +47,8 @@ const isControlSchema = (object: any): object is ControlSchema => {
     'direction',
     'callback',
     'buttons',
+    'toggle',
+    'icon',
     'sectionStart',
     'queryParam'
   ]
@@ -134,6 +136,17 @@ const handleFileUpdate = (path: string, event: Event) => {
 
 const BUTTON_ICONS = { previous: SkipBack, play: Play, stop: Square, next: SkipForward }
 
+const FILE_ICONS = { upload: Upload, folder: FolderUp }
+
+/**
+ * Opens the native picker hidden beside the button that was pressed.
+ * @param event - The press on the button
+ */
+const openPicker = (event: Event) => {
+  const button = event.currentTarget as HTMLElement
+  ;(button.nextElementSibling as HTMLInputElement | null)?.click()
+}
+
 const handleSelectUpdate = (path: string, value: string) => {
   props.onUpdate(path, value)
 }
@@ -212,6 +225,34 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
           :step="control.schema.step"
           @update:model-value="onUpdate(control.path, $event)"
         />
+      </template>
+
+      <template v-else-if="control.schema.toggle !== undefined">
+        <div class="config-controls__toggle-row">
+          <input
+            :id="control.path"
+            type="checkbox"
+            :checked="getValue(control.schema.toggle)"
+            class="config-controls__checkbox"
+            @change="
+              handleCheckboxUpdate(
+                control.schema.toggle!,
+                ($event.target as HTMLInputElement).checked
+              )
+            "
+          />
+          <label :for="control.path" class="config-controls__toggle-label text-xs font-medium">
+            {{ control.schema.label ?? formatLabel(control.key) }}
+          </label>
+          <Select
+            :model-value="String(getValue(control.path) || '')"
+            :options="normalizeOptions(control.schema.options ?? [])"
+            :label="`${control.schema.label ?? formatLabel(control.key)} choice`"
+            truncate
+            class="h-7 text-xs"
+            @update:model-value="handleSelectUpdate(control.path, $event)"
+          />
+        </div>
       </template>
 
       <template
@@ -293,6 +334,20 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
         <BezierPicker
           :model-value="(getValue(control.path) as EasingName) ?? 'linear'"
           @update:model-value="onUpdate(control.path, $event)"
+        />
+      </template>
+
+      <template v-else-if="control.schema.file !== undefined && control.schema.icon">
+        <Button variant="outline" size="sm" class="w-full gap-2 text-xs" @click="openPicker">
+          <component :is="FILE_ICONS[control.schema.icon]" class="config-controls__file-icon" />
+          {{ control.schema.label ?? formatLabel(control.key) }}
+        </Button>
+        <input
+          type="file"
+          hidden
+          :accept="control.schema.file"
+          :webkitdirectory="control.schema.folder"
+          @change="handleFileUpdate(control.path, $event)"
         />
       </template>
 
@@ -447,6 +502,22 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
   display: flex;
   justify-content: center;
   gap: var(--spacing-2);
+}
+
+.config-controls__toggle-row {
+  display: grid;
+  grid-template-columns: auto 3.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.config-controls__toggle-label {
+  cursor: pointer;
+}
+
+.config-controls__file-icon {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 .config-controls__color-row {

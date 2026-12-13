@@ -31,6 +31,10 @@ export type ControlSchema = {
   folder?: boolean
   /** Icon buttons drawn side by side, each running its callback. */
   buttons?: ControlButton[]
+  /** Path of a boolean ticked beside this select, on one row under one label. */
+  toggle?: string
+  /** Draws a file control as a button with this icon rather than the native picker. */
+  icon?: 'upload' | 'folder'
   label?: string
   options?: string[] | ControlOption[]
   component?: string

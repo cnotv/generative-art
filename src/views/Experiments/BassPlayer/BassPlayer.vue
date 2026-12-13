@@ -175,20 +175,23 @@ const buildSchema = (song: BandSong | undefined) => {
     song: { label: 'Song', options: playableSongs.map(({ id, label }) => ({ value: id, label })) },
     miniplayer: { buttons: MINIPLAYER_BUTTONS },
     ...Object.fromEntries(
-      (song ? membersOf(song) : []).flatMap((member) => [
-        [member, { label: BAND_MEMBER_LABELS[member], boolean: true, sectionStart: true }],
-        [
-          `${member}Character`,
-          { label: `${BAND_MEMBER_LABELS[member]} character`, options: characters }
-        ]
+      (song ? membersOf(song) : []).map((member, turn) => [
+        `${member}Character`,
+        {
+          label: BAND_MEMBER_LABELS[member],
+          toggle: member,
+          options: characters,
+          sectionStart: turn === 0
+        }
       ])
     ),
     characterFile: {
       label: 'Load VRM, GLB or FBX',
       file: CHARACTER_FILE_TYPE,
+      icon: 'upload' as const,
       sectionStart: true
     },
-    characterFolder: { label: 'Load FBX folder', file: '', folder: true }
+    characterFolder: { label: 'Load FBX folder', file: '', folder: true, icon: 'folder' as const }
   }
 }
 
