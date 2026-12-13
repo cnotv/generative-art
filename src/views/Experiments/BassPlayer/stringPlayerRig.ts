@@ -261,8 +261,6 @@ type HandSolverOptions = {
   wristOffset: THREE.Vector3
   /** When set, the lead finger's knuckle lands this far from its point, instead of its tip on it. */
   knuckleOffset?: THREE.Vector3
-  /** Squares each finger's bend to the board after aiming it. */
-  squaresBend?: boolean
 }
 
 /**
@@ -283,8 +281,7 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
     handDirection,
     curlDirection,
     wristOffset,
-    knuckleOffset,
-    squaresBend
+    knuckleOffset
   } = options
   const arm = findChain(model, handBoneName)
   const directionBone = findBone(model, `mixamorig${side}Hand${HAND_DIRECTION_BONE}`)
@@ -361,7 +358,7 @@ const createHandSolver = (options: HandSolverOptions): HandSolver => {
       }
       ikSolveOneBoneAim(chain.base, chain.tip, instrument.group.localToWorld(pointWorld))
       // Fretting fingers arch away from the fretboard, the instrument's own front.
-      if (squaresBend && finger !== 'Thumb') {
+      if (side === 'Left' && finger !== 'Thumb') {
         chain.base.updateMatrixWorld(true)
         squareFingerBend(
           chain.base,
@@ -428,8 +425,7 @@ const createHandSolvers = (
     curlDirection: new THREE.Vector3(...FRET_CURL_DIRECTION).normalize(),
     wristOffset: new THREE.Vector3(...spec.hands.fretWristOffset),
     knuckleOffset:
-      spec.hands.fretKnuckleOffset && new THREE.Vector3(...spec.hands.fretKnuckleOffset),
-    squaresBend: !spec.hands.usesPick
+      spec.hands.fretKnuckleOffset && new THREE.Vector3(...spec.hands.fretKnuckleOffset)
   }),
   pluckHand: createHandSolver({
     model,

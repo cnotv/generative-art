@@ -639,12 +639,12 @@ export const NOD_STYLES: Record<BandMember, NodStyle> = {
     otherWeight: 0.15
   },
   drums: {
-    pitch: 0.22,
-    roll: 0.1,
-    yaw: 0.1,
-    spine: 0.04,
+    pitch: 0.1,
+    roll: 0.04,
+    yaw: 0.04,
+    spine: 0.02,
     knees: 0,
-    frequency: 1.8,
+    frequency: 0.8,
     ownWeight: 1,
     kickWeight: 1,
     otherWeight: 0.2
@@ -867,7 +867,7 @@ export const TORSO_BONES = ['mixamorigSpine', 'mixamorigSpine2']
 export const TORSO_MOTION = {
   gain: 1.2,
   limit: 0.32,
-  followSpeed: 9,
+  followSpeed: 3,
   settleSeconds: 1.1,
-  lean: 0.12
+  lean: 0.07
 }

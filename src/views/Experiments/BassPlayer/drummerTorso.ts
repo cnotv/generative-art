@@ -42,6 +42,7 @@ export const createDrummerTorso = (model: THREE.Object3D): DrummerTorso => {
   const localTurn = new THREE.Quaternion()
   let goalTwist = 0
   let currentTwist = 0
+  let currentLean = 0
   let secondsSinceHit = Number.POSITIVE_INFINITY
 
   const turnToward = (piece: Exclude<DrumPiece, 'kick'>): void => {
@@ -65,10 +66,12 @@ export const createDrummerTorso = (model: THREE.Object3D): DrummerTorso => {
     const { followSpeed, settleSeconds, lean } = TORSO_MOTION
     secondsSinceHit += delta
     const settled = goalTwist * Math.exp(-secondsSinceHit / settleSeconds)
-    currentTwist += (settled - currentTwist) * (1 - Math.exp(-followSpeed * delta))
+    const ease = 1 - Math.exp(-followSpeed * delta)
+    currentTwist += (settled - currentTwist) * ease
+    currentLean += (lean * strokeDepth - currentLean) * ease
     bones.forEach((bone, index) => {
       bone.quaternion.copy(restQuaternions[index])
-      rotateInWorld(bone, currentTwist / bones.length, (lean * strokeDepth) / bones.length)
+      rotateInWorld(bone, currentTwist / bones.length, currentLean / bones.length)
     })
   }
 

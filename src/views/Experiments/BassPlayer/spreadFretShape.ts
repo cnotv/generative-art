@@ -45,6 +45,7 @@ export const createSpreadFretShape = (instrument: StringedInstrument): FretHandS
         goal.setZ(goal.z + FRET_REST_LIFT)
       }
       target.point.lerp(goal, ease)
+      target.isResting = !press
     })
     lead.finger = leadPress?.finger ?? 'Index'
     lead.point.lerp(
