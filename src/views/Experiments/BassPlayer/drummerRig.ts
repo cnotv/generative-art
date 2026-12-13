@@ -325,7 +325,7 @@ export const createDrummerRig = (model: THREE.Object3D, nodStyle: NodStyle): Dru
   const arms = HAND_SIDES.map((side): StickArm => {
     const chain = ikFindTwoBoneChain(findBone(model, `mixamorig${side}Hand`))
     if (!chain) throw new Error(`${side} hand has no arm to solve`)
-    const piece: StruckPiece = side === 'Left' ? 'snare' : 'hihat'
+    const piece: StruckPiece = side === 'Left' ? 'hihat' : 'snare'
     return {
       side,
       chain,
