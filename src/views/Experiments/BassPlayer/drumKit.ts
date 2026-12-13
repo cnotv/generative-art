@@ -277,9 +277,15 @@ const buildKick = (
       materials.hardware
     )
   )
-  plate.position.z = -KICK_PEDAL.plateLength / 2
+  plate.position.z = KICK_PEDAL.plateLength / 2
   const plateHinge = new THREE.Group()
   plateHinge.add(plate)
+  // Hinged under the heel, wherever the seated foot came to rest, rising toward the drum.
+  plateHinge.position.set(
+    0,
+    PEDAL_PLATE_THICKNESS - PEDAL_AXLE_HEIGHT,
+    foot[1] - KICK_PEDAL.heelBehindAnkle - axleZ
+  )
   const beaterArm = shadowed(
     new THREE.Mesh(
       new THREE.CylinderGeometry(BEATER_RADIUS, BEATER_RADIUS, beaterLength, 8),
@@ -298,7 +304,7 @@ const buildKick = (
   pedal.add(plateHinge, beaterHinge)
   group.add(drum, pedal)
   const press = (depth: number): void => {
-    plateHinge.rotation.x = KICK_PEDAL.plateTravel * (0.4 - depth)
+    plateHinge.rotation.x = -KICK_PEDAL.plateTravel * (1 - depth)
     beaterHinge.rotation.x =
       KICK_PEDAL.beaterRest + (KICK_PEDAL.beaterStrike - KICK_PEDAL.beaterRest) * depth
   }

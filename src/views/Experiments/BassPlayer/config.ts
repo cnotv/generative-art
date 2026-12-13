@@ -759,14 +759,15 @@ export const DRUM_KIT: Record<
   ride: { position: [-0.4, 0.76, 0.42], radius: 0.14, tilt: 0.3, hand: 'Right', cymbal: true }
 }
 /** The kick drum: its centre, radius and depth, in character heights from the drummer's feet. */
-export const KICK_DRUM = { position: [0, 0.18, 0.58] as CoordinateTuple, radius: 0.18, depth: 0.16 }
+export const KICK_DRUM = { position: [0, 0.18, 0.5] as CoordinateTuple, radius: 0.18, depth: 0.16 }
 /** The kick pedal: its plate length, and how the beater swings, in radians, from rest to the strike. */
 export const KICK_PEDAL = {
-  plateLength: 0.15,
+  plateLength: 0.17,
+  heelBehindAnkle: 0.035,
   plateWidth: 0.05,
   beaterRest: -0.35,
   beaterStrike: 0.45,
-  plateTravel: 0.22
+  plateTravel: 0.18
 }
 /** The stool's seat radius and thickness, in character heights; its height fits the seated drummer. */
 export const DRUM_STOOL = { radius: 0.085, thickness: 0.035, legSpread: 0.1 }
@@ -790,7 +791,11 @@ export const DRUM_COLORS = {
  */
 export const STICK_LENGTH = 0.21
 export const STICK_RADIUS = 0.0055
-export const STICK_GRIP_OFFSET = 0.07
+export const STICK_GRIP_OFFSET = 0.045
+/** How far the stick slants across the palm, toward the thumb, from the line of the hand. */
+export const STICK_SPLAY = 0.35
+/** How much of the turn to palm down the forearm takes; the wrist takes the rest. */
+export const FOREARM_TWIST_SHARE = 0.7
 export const STICK_WRIST_REACH = 0.2
 export const STICK_REST_LIFT = 0.07
 /** A matched grip's palm faces down, turned this far inward, in radians, so the thumbs ride on top. */
@@ -800,8 +805,8 @@ export const STRIKE_DOWN_SECONDS = 0.04
 export const STRIKE_RISE_SPEED = 9
 /** How quickly a hand travels to the next piece it plays, per second. */
 export const DRUM_HAND_SPEED = 18
-/** The kick foot presses the pedal by this much at the ankle, in radians, on every kick. */
-export const KICK_FOOT_ANGLE = 0.35
+/** The kick foot rests toes up by this much at the ankle, in radians, and presses flat on a kick. */
+export const KICK_FOOT_ANGLE = 0.28
 /** Elbow hints, in character heights from the drummer's own position: out and back. */
 export const DRUM_LEFT_ELBOW_POLE: CoordinateTuple = [0.5, 0.4, -0.25]
 export const DRUM_RIGHT_ELBOW_POLE: CoordinateTuple = [-0.5, 0.4, -0.25]
