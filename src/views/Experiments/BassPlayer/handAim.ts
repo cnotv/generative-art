@@ -45,3 +45,43 @@ export const createHandAimer = (
     hand.updateMatrixWorld(true)
   }
 }
+
+/**
+ * Rolls a finger about the line from its knuckle to its tip until its middle joint arches the
+ * given way. Aiming a curled finger takes the shortest turn, which can leave it bent sideways
+ * and looking twisted; this keeps the tip where it is and only squares the bend.
+ * @param base - The finger's knuckle
+ * @param tip - Its last joint
+ * @param arch - The way the middle joint should stick out, in world space
+ */
+export const squareFingerBend = (base: THREE.Bone, tip: THREE.Bone, arch: THREE.Vector3): void => {
+  const [middle] = base.children
+  if (!middle || !base.parent) return
+  const origin = base.getWorldPosition(new THREE.Vector3())
+  const chord = tip.getWorldPosition(new THREE.Vector3()).sub(origin).normalize()
+  const current = middle.getWorldPosition(new THREE.Vector3()).sub(origin).projectOnPlane(chord)
+  const goal = arch.clone().projectOnPlane(chord)
+  const angle = Math.atan2(chord.dot(current.clone().cross(goal)), current.dot(goal))
+  const parentWorld = base.parent.getWorldQuaternion(new THREE.Quaternion())
+  base.quaternion
+    .premultiply(parentWorld)
+    .premultiply(new THREE.Quaternion().setFromAxisAngle(chord, angle))
+    .premultiply(parentWorld.invert())
+}
+
+/**
+ * Where a resting fingertip goes: from its own knuckle, the same way the pressing finger points
+ * from its own. Fingers aimed at separately measured spots drift apart and cross; parallel ones
+ * stay as far apart as their knuckles.
+ * @param knuckle - The resting finger's knuckle
+ * @param leadKnuckle - The pressing finger's knuckle
+ * @param leadTip - The pressing fingertip
+ * @param target - Receives the resting fingertip
+ * @returns The target
+ */
+export const parallelTip = (
+  knuckle: THREE.Vector3,
+  leadKnuckle: THREE.Vector3,
+  leadTip: THREE.Vector3,
+  target: THREE.Vector3
+): THREE.Vector3 => target.subVectors(leadTip, leadKnuckle).add(knuckle)

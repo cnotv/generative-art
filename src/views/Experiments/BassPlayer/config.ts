@@ -129,8 +129,8 @@ export const BASS_SONGS: BassSong[] = [
   { id: 'sun-bleached', bassSound: 'fuzzbass' },
   { id: 'rust-and-rain', bassSound: 'sawtooth' },
   { id: 'paper-skies', bassSound: 'grungebass_note' },
-  { id: 'uptown-strut', bassSound: 'gm_slap_bass_1' },
-  { id: 'late-fusion', bassSound: 'gm_slap_bass_1' }
+  { id: 'uptown-strut', bassSound: 'gm_slap_bass_1', isSlap: true },
+  { id: 'late-fusion', bassSound: 'gm_slap_bass_1', isSlap: true }
 ]
 export const DEFAULT_SONG_ID = 'uptown-strut'
 /**
@@ -154,7 +154,7 @@ export const BASS_LENGTH_TO_HEIGHT = 0.5
 export const BASS_DIMENSIONS = {
   bodyThickness: 0.045,
   bodyBevel: 0.008,
-  neckStart: 0.12,
+  neckStart: 0.09,
   nutX: 0.84,
   bridgeX: -0.12,
   neckWidth: 0.042,
@@ -316,10 +316,10 @@ export const STRAP_SKIN_REACH = 0.1
 export const FRET_WRIST_OFFSET: CoordinateTuple = [-0.03, -0.1, -0.02]
 export const PLUCK_WRIST_OFFSET: CoordinateTuple = [0.04, 0.09, 0.05]
 /**
- * Where the fretting hand's lead knuckle sits relative to the note it presses, in the bass's unit:
- * below the neck's lower edge and a little in front of the board, so the fingers arch up over it.
+ * How far in front of the strings the pressing finger's knuckle sits, in the bass's unit, so the
+ * finger arches down onto its string. Along and across the neck the knuckle is measured.
  */
-export const FRET_KNUCKLE_OFFSET: CoordinateTuple = [0, -0.045, 0.02]
+export const FRET_KNUCKLE_HEIGHT = 0.014
 /** How far the wrist may drift from its first guess before the target counts as out of reach. */
 export const WRIST_OFFSET_LIMIT = 0.3
 /** Arm solve and fingertip measure rounds per frame; the wrist correction carries over frames. */
@@ -352,6 +352,16 @@ export const THUMB_BEHIND_NECK = 0.008
  * and lifts again at its end, over these fractions of the note, so the fretting reads plainly.
  */
 export const FRET_REST_LIFT = 0.002
+/** How far resting fingers curl away from the string while another one presses, index first. */
+export const FRET_IDLE_LIFT = 0.012
+export const FRET_IDLE_WEIGHTS = [0.6, 0.8, 1, 1.3]
+/** The gap kept between resting fingers that have run out of frets at the nut. */
+export const FRET_NUT_STEP = 0.02
+/**
+ * How far resting fingers reach from lying alongside the pressing one toward a fret each, from 0
+ * for a closed hand to 1 for full one finger per fret.
+ */
+export const FRET_FINGER_SPREAD = 0.28
 export const FRET_PRESS_LIFT = 0.02
 export const FRET_PRESS_IN_FRACTION = 0.25
 export const FRET_RELEASE_FRACTION = 0.15
@@ -371,12 +381,31 @@ export const PLUCK_STROKE_FRACTION = 0.35
 export const PLUCK_FINGERS = ['Index', 'Middle'] as const
 export const PLUCK_FINGER_LANES = [0.011, -0.011]
 export const PLUCK_ALTERNATE_SECONDS = 0.3
+/** A note this long, in cycles (one bar), rings and takes vibrato: a beat in four four. */
+export const LONG_NOTE_CYCLES = 0.25
+/** How far through a short note the hands start stopping the string. */
+export const DAMP_FROM_PROGRESS = 0.6
+export const VIBRATO_HERTZ = 5
+export const VIBRATO_DELAY_SECONDS = 0.15
+/** How far vibrato bends the string across the neck, in the bass's unit. */
+export const VIBRATO_WIDTH = 0.008
+/** Strings below this index are slapped with the thumb, the rest popped with the index. */
+export const SLAP_THUMB_STRINGS = 2
+export const SLAP_LIFT = 0.035
+export const SLAP_REBOUND_SECONDS = 0.12
+export const POP_LIFT = 0.03
+export const POP_SECONDS = 0.18
+/** How far the forearm turns the hand away after the thumb strikes, and into a pop, in radians. */
+export const SLAP_ROLL = 0.9
+export const POP_ROLL = 0.7
+/** A slap lands nearer the neck than a fingerstyle pluck, this far toward the nut. */
+export const SLAP_TOWARD_NECK = 0.05
 /** How quickly the fretting hand slides to a new fret, per second. */
 export const FRET_HAND_SPEED = 14
 
 /** Elbow hints, in character heights from the character's own position. */
 export const LEFT_ELBOW_POLE: CoordinateTuple = [0.35, 0.55, -0.25]
-export const RIGHT_ELBOW_POLE: CoordinateTuple = [-0.35, 0.55, -0.1]
+export const RIGHT_ELBOW_POLE: CoordinateTuple = [-0.6, 0.3, 0.45]
 
 /**
  * The character's fingers read long against the bass's neck, so every finger joint is pulled this

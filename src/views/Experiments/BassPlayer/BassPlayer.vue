@@ -200,7 +200,7 @@ onMounted(async () => {
           accentCountedUntil = countedUntil
           const delta = getDelta()
           stageLamps.update(delta)
-          rig.update(notes, accent, delta, isLoadingSong)
+          rig.update(notes, accent, delta, isLoadingSong, Boolean(song?.isSlap))
         }
       })
       animate({ timeline: timelineManager })
