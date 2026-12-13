@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { buildBassModel } from './bassModel'
-import { BASS_DIMENSIONS, BASS_TUNER_X, BASS_TUNER_Y } from './config'
+import { buildStringedInstrument } from './stringedInstrument'
+import { BASS_SPEC } from './config'
 
-const { nutX, bridgeX } = BASS_DIMENSIONS
+const { nutX, bridgeX } = BASS_SPEC.dimensions
 const STRING_INDICES = [0, 1, 2, 3]
 
 /** Both ends of a string piece, read off the placed cylinder. */
@@ -14,21 +14,21 @@ const endsOf = (mesh: THREE.Object3D): THREE.Vector3[] => {
 }
 
 const piecesOfString = (stringIndex: number): THREE.Vector3[][] => {
-  const { group } = buildBassModel()
+  const { group } = buildStringedInstrument(BASS_SPEC)
   return group.children
     .filter((child) => child.name.startsWith(`string-${stringIndex}-`))
     .map((child) => endsOf(child))
 }
 
-describe('buildBassModel strings', () => {
+describe('buildStringedInstrument strings', () => {
   it.each(STRING_INDICES)('runs string %i on past the nut to its own tuner', (stringIndex) => {
     const ends = piecesOfString(stringIndex).flat()
 
     expect(
       ends.some(
         (end) =>
-          Math.abs(end.x - (nutX + BASS_TUNER_X[stringIndex])) < 1e-4 &&
-          Math.abs(end.y - BASS_TUNER_Y) < 1e-4
+          Math.abs(end.x - (nutX + BASS_SPEC.tunerX[stringIndex])) < 1e-4 &&
+          Math.abs(end.y - BASS_SPEC.tunerY) < 1e-4
       )
     ).toBe(true)
   })
@@ -52,7 +52,7 @@ describe('buildBassModel strings', () => {
 
 describe('neck joint', () => {
   it('has no gap to see through between the body and the neck', () => {
-    const { group } = buildBassModel()
+    const { group } = buildStringedInstrument(BASS_SPEC)
     group.updateMatrixWorld(true)
     const front = new THREE.Vector3(0, 0, -1)
 

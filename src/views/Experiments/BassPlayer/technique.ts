@@ -12,14 +12,14 @@ import {
   VIBRATO_HERTZ,
   VIBRATO_WIDTH
 } from './config'
-import type { SlapStroke, SoundingBassNote } from './types'
+import type { SlapStroke, SoundingNote } from './types'
 
 /**
  * Whether a note is held long enough to ring and take vibrato.
  * @param note - The note
  * @returns True from a beat up
  */
-export const isLongNote = (note: SoundingBassNote): boolean => note.cycles >= LONG_NOTE_CYCLES
+export const isLongNote = (note: SoundingNote): boolean => note.cycles >= LONG_NOTE_CYCLES
 
 /**
  * Whether the hands are stopping the string: at the end of a short note and through the rest
@@ -28,7 +28,7 @@ export const isLongNote = (note: SoundingBassNote): boolean => note.cycles >= LO
  * @param wasLong - Whether the last note that sounded was a long one
  * @returns True while damping
  */
-export const isDamping = (note: SoundingBassNote | undefined, wasLong: boolean): boolean =>
+export const isDamping = (note: SoundingNote | undefined, wasLong: boolean): boolean =>
   note ? !isLongNote(note) && note.progress >= DAMP_FROM_PROGRESS : !wasLong
 
 /**
@@ -37,7 +37,7 @@ export const isDamping = (note: SoundingBassNote | undefined, wasLong: boolean):
  * @param seconds - Time since it started
  * @returns The offset across the neck, zero for short notes and the start of long ones
  */
-export const vibratoOffset = (note: SoundingBassNote | undefined, seconds: number): number => {
+export const vibratoOffset = (note: SoundingNote | undefined, seconds: number): number => {
   if (!note || !isLongNote(note) || seconds < VIBRATO_DELAY_SECONDS) return 0
   return VIBRATO_WIDTH * Math.sin(2 * Math.PI * VIBRATO_HERTZ * (seconds - VIBRATO_DELAY_SECONDS))
 }
