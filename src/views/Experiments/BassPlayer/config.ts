@@ -781,11 +781,11 @@ export const DRUM_STOOL = { radius: 0.085, thickness: 0.035, legSpread: 0.1 }
 /** A drum shell's depth, in character heights. */
 export const DRUM_SHELL_DEPTH = 0.08
 export const DRUM_COLORS = {
-  shell: 0xb7a1c9,
-  head: 0xf1ece0,
+  shell: 0x4a4a52,
+  head: 0xc29a72,
   cymbal: 0xd9c48a,
   hardware: 0xbfc3cc,
-  stool: 0x8fc9bd,
+  stool: 0x3c3a42,
   rim: 0xe6e0ee,
   lug: 0xdfe2ea,
   stick: 0xe8d4a8
@@ -872,7 +872,7 @@ export const PICK_FLICK_JOINTS = [
 /** The band's name, arched across the kick drum's front head in black script. */
 export const KICK_LOGO = {
   text: 'The Sloppies',
-  headColor: '#f1e6e0',
+  headColor: '#c29a72',
   ringColor: '#d6454f',
   letterColor: '#17151c',
   outlineColor: '#ffffff',

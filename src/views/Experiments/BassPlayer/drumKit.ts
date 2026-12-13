@@ -65,8 +65,9 @@ type KitMaterials = Record<Exclude<keyof typeof DRUM_COLORS, 'stick'>, THREE.Mat
 const buildMaterials = (): KitMaterials => ({
   shell: new THREE.MeshStandardMaterial({
     color: DRUM_COLORS.shell,
-    roughness: 0.3,
-    metalness: 0.1
+    roughness: 0.12,
+    metalness: 0.7,
+    envMapIntensity: 2.5
   }),
   head: new THREE.MeshStandardMaterial({ color: DRUM_COLORS.head, roughness: 0.7 }),
   cymbal: new THREE.MeshStandardMaterial({
