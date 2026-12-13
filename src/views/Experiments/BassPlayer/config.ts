@@ -753,8 +753,8 @@ export const DRUM_KIT: Record<
 > = {
   snare: { position: [0, 0.52, 0.48], radius: 0.1, tilt: 0.12, hand: 'Right', cymbal: false },
   hihat: { position: [0.35, 0.58, 0.4], radius: 0.1, tilt: 0.05, hand: 'Left', cymbal: true },
-  highTom: { position: [0.16, 0.6, 0.59], radius: 0.085, tilt: 0.6, hand: 'Left', cymbal: false },
-  lowTom: { position: [-0.16, 0.6, 0.59], radius: 0.09, tilt: 0.6, hand: 'Right', cymbal: false },
+  highTom: { position: [0.15, 0.61, 0.51], radius: 0.085, tilt: 0.6, hand: 'Left', cymbal: false },
+  lowTom: { position: [-0.15, 0.61, 0.51], radius: 0.09, tilt: 0.6, hand: 'Right', cymbal: false },
   floorTom: {
     position: [-0.39, 0.48, 0.38],
     radius: 0.12,
@@ -762,8 +762,8 @@ export const DRUM_KIT: Record<
     hand: 'Right',
     cymbal: false
   },
-  crash: { position: [0.44, 0.86, 0.58], radius: 0.12, tilt: 0.3, hand: 'Left', cymbal: true },
-  ride: { position: [-0.5, 0.76, 0.54], radius: 0.14, tilt: 0.3, hand: 'Right', cymbal: true }
+  crash: { position: [0.35, 0.81, 0.43], radius: 0.12, tilt: 0.3, hand: 'Left', cymbal: true },
+  ride: { position: [-0.41, 0.74, 0.42], radius: 0.14, tilt: 0.3, hand: 'Right', cymbal: true }
 }
 /** The kick drum: its centre, radius and depth, in character heights from the drummer's feet. */
 export const KICK_DRUM = { position: [0, 0.18, 0.5] as CoordinateTuple, radius: 0.18, depth: 0.16 }
@@ -903,10 +903,12 @@ export const TORSO_MOTION = {
 export const REST_AFTER_SECONDS = 1.5
 /** How quickly a resting player eases into keeping time and back, per second. */
 export const REST_BLEND_SPEED = 3
-/** Foot taps in one cycle of the song, which is a bar. */
-export const REST_BEATS_PER_CYCLE = 4
-/** How far the tapping toes lift, in radians. */
-export const REST_TAP_ANGLE = 0.3
+/** Foot taps in a tapping cycle of the song, which is a bar, and one tapping cycle out of how many. */
+export const REST_BEATS_PER_CYCLE = 2
+export const REST_TAP_EVERY_CYCLES = 2
+/** How far the tapping toes lift, and how far the resting foot points outward, in radians. */
+export const REST_TAP_ANGLE = 0.1
+export const REST_TURN_OUT = 0.3
 /** Slow nods in a nodding cycle, and how many cycles go by for each nodding one. */
 export const REST_NODS_PER_CYCLE = 2
 export const REST_NOD_EVERY_CYCLES = 4
