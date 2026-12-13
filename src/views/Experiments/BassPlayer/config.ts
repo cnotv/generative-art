@@ -744,19 +744,19 @@ export const DRUM_KIT: Record<
     cymbal: boolean
   }
 > = {
-  snare: { position: [0, 0.52, 0.36], radius: 0.1, tilt: 0.12, hand: 'Right', cymbal: false },
-  hihat: { position: [0.28, 0.58, 0.28], radius: 0.1, tilt: 0.05, hand: 'Left', cymbal: true },
-  highTom: { position: [0.13, 0.6, 0.47], radius: 0.085, tilt: 0.6, hand: 'Left', cymbal: false },
-  lowTom: { position: [-0.13, 0.6, 0.47], radius: 0.09, tilt: 0.6, hand: 'Right', cymbal: false },
+  snare: { position: [0, 0.52, 0.48], radius: 0.1, tilt: 0.12, hand: 'Right', cymbal: false },
+  hihat: { position: [0.35, 0.58, 0.4], radius: 0.1, tilt: 0.05, hand: 'Left', cymbal: true },
+  highTom: { position: [0.16, 0.6, 0.59], radius: 0.085, tilt: 0.6, hand: 'Left', cymbal: false },
+  lowTom: { position: [-0.16, 0.6, 0.59], radius: 0.09, tilt: 0.6, hand: 'Right', cymbal: false },
   floorTom: {
-    position: [-0.32, 0.48, 0.26],
+    position: [-0.39, 0.48, 0.38],
     radius: 0.12,
     tilt: 0.05,
     hand: 'Right',
     cymbal: false
   },
-  crash: { position: [0.36, 0.86, 0.46], radius: 0.12, tilt: 0.3, hand: 'Left', cymbal: true },
-  ride: { position: [-0.4, 0.76, 0.42], radius: 0.14, tilt: 0.3, hand: 'Right', cymbal: true }
+  crash: { position: [0.44, 0.86, 0.58], radius: 0.12, tilt: 0.3, hand: 'Left', cymbal: true },
+  ride: { position: [-0.5, 0.76, 0.54], radius: 0.14, tilt: 0.3, hand: 'Right', cymbal: true }
 }
 /** The kick drum: its centre, radius and depth, in character heights from the drummer's feet. */
 export const KICK_DRUM = { position: [0, 0.18, 0.5] as CoordinateTuple, radius: 0.18, depth: 0.16 }
