@@ -29,6 +29,7 @@ import {
   STRIKE_DOWN_SECONDS,
   STRIKE_RISE_SPEED
 } from './config'
+import { turnFootOut } from './footTurnOut'
 import { buildDrumKit } from './drumKit'
 import { createDrummerTorso } from './drummerTorso'
 import { createUpperBodyNod } from './upperBodyNod'
@@ -411,6 +412,7 @@ export const createDrummerRig = (model: THREE.Object3D, nodStyle: NodStyle): Dru
     upperBodyNod.step(accent, delta, rest)
     // The right foot is on the kick pedal, so the drummer keeps time with the left.
     tapFoot.quaternion.copy(tapFootRest).multiply(footTurn.setFromAxisAngle(X_AXIS, rest.toeLift))
+    turnFootOut(tapFoot, rest.turnOut)
     secondsSinceKick += delta
     secondsSinceStroke += delta
     torso.step(Math.max(strokeDepth(secondsSinceStroke), strokeDepth(secondsSinceKick)), delta)

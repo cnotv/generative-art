@@ -262,10 +262,11 @@ export type NodStyle = {
   otherWeight: number
 }
 
-/** How a quiet player keeps time: how far into it they are, their raised toes and their nod. */
+/** How a quiet player keeps time: how far into it they are, their foot and their nod. */
 export type RestMotion = {
   amount: number
   toeLift: number
+  turnOut: number
   nod: number
 }
 

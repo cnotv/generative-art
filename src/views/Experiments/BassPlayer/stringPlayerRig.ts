@@ -589,7 +589,11 @@ export const createStringPlayerRig = (
    * @param rest - How the player keeps time when quiet
    */
   const nodToAudio = (accent: number, delta: number, rest: RestMotion): void => {
-    legBounce.bend(upperBodyNod.step(accent, delta, rest) * nodStyle.knees, rest.toeLift)
+    legBounce.bend(
+      upperBodyNod.step(accent, delta, rest) * nodStyle.knees,
+      rest.toeLift,
+      rest.turnOut
+    )
   }
 
   const playFrets = (note: SoundingNote | undefined, delta: number): void => {

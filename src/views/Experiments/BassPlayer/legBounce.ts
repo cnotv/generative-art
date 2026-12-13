@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { HIPS_BONE, KNEE_BEND_SIGN, KNEE_BOUNCE_BEND, KNEE_REST_BEND, LEG_SIDES } from './config'
+import { turnFootOut } from './footTurnOut'
 
 const X_AXIS = new THREE.Vector3(1, 0, 0)
 /** The shin turns back twice as far as the thigh tips forward, so the foot lands under the hip. */
@@ -38,8 +39,9 @@ export type LegBounce = {
    * Poses the legs for one frame.
    * @param nod - The rhythm follower's swing, from -1 to 1
    * @param toeLift - How far the right foot's toes are raised to tap the beat, in radians
+   * @param turnOut - How far the right foot points outward, in radians
    */
-  bend: (nod: number, toeLift: number) => void
+  bend: (nod: number, toeLift: number, turnOut: number) => void
 }
 
 /**
@@ -56,7 +58,7 @@ export const createLegBounce = (model: THREE.Object3D): LegBounce => {
   const legs = LEG_SIDES.map((side) => findLeg(model, side))
   const turn = new THREE.Quaternion()
 
-  const bend = (nod: number, toeLift: number): void => {
+  const bend = (nod: number, toeLift: number, turnOut: number): void => {
     const angle = KNEE_REST_BEND + (KNEE_BOUNCE_BEND * (nod + 1)) / 2
     const signed = KNEE_BEND_SIGN * angle
     legs.forEach((leg) => {
@@ -68,6 +70,7 @@ export const createLegBounce = (model: THREE.Object3D): LegBounce => {
     })
     const { length, foot } = legs[LEG_SIDES.indexOf('Right')]
     foot.quaternion.multiply(turn.setFromAxisAngle(X_AXIS, toeLift))
+    turnFootOut(foot, -turnOut)
     hips.position.y = hipsRestY - length * (1 - Math.cos(angle))
   }
 

@@ -3,8 +3,12 @@ import { createRestTime, restBeat } from './restTime'
 
 describe('restBeat', () => {
   it('lands the foot on the beat and lifts it between beats', () => {
-    expect(restBeat(0.25, 0).toeLift).toBeCloseTo(0)
-    expect(restBeat(0.125, 0).toeLift).toBeGreaterThan(0.2)
+    expect(restBeat(0.5, 0).toeLift).toBeCloseTo(0)
+    expect(restBeat(0.25, 0).toeLift).toBeGreaterThan(0.08)
+  })
+
+  it('taps only every other cycle', () => {
+    expect(restBeat(1.25, 0).toeLift).toBe(0)
   })
 
   it('nods only in its own cycle', () => {
