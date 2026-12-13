@@ -428,3 +428,85 @@ Moving the pick spot towards the neck brought it within reach. The thumb and ind
 on the pick once, when the rig is built, and never aimed again: the only movement on a single note
 is a small turn of the wrist. When a hand pose looks wrong only while playing, measure how far the
 wrist landed from where it was asked to be before touching the fingers.
+
+## Why a hand is the hardest part of the band
+
+A hand has five chains of three joints each, sits at the end of an arm that must reach an exact
+spot, and is looked at closely from any angle. Every one of those joints can be right on its own
+while the hand as a whole reads as broken. The rig therefore decides a hand in stages, and each
+stage can undo the one before it.
+
+```mermaid
+flowchart TD
+  rest[Rest pose of the loaded skeleton] --> curl[Grip: each finger curled about its own hinge]
+  curl --> arm[Arm solved so the wrist hangs near the target]
+  arm --> turn[Hand turned: which way the fingers point and curl]
+  turn --> correct[Wrist corrected until the lead fingertip lands]
+  correct --> aim[Remaining fingers aimed or held]
+  aim --> prop[Pick placed between thumb and index]
+```
+
+What makes it hard:
+
+| Difficulty                                            | What goes wrong                                              | What the rig does                                                |
+| ----------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Downloaded skeletons turn their bone axes differently | A curl becomes a sideways twist                              | Rest pose and axes are rewritten once, on load                   |
+| Aiming a finger from its knuckle leaves its roll free | The finger reads as twisted                                  | The finger is rolled until its middle joint arches the right way |
+| An arm has a fixed length                             | The solver stretches it straight and a finger covers the gap | The target stays within reach                                    |
+| Two fingers must hold one small object                | They drift apart when aimed separately                       | They are closed on the pick once and then only the wrist moves   |
+| Hands differ in size between characters               | The same neck fits one and swallows another                  | Oversized hands are shrunk and fingers shortened                 |
+
+The two hands want opposite things. The fretting hand must change shape on every note, so its
+fingers are aimed every frame. The picking hand must look the same on every note, so its pinch is
+frozen.
+
+## Loosening the drummer, then holding back
+
+A drummer whose head alone moves reads as a statue with arms. What loosened the figure was
+spreading the movement along the spine, with several small motions that do not line up:
+
+```mermaid
+flowchart LR
+  hit[Drum hit] --> twist[Chest turns toward the piece struck]
+  hit --> roll[Chest tips over toward it]
+  stroke[Depth of the stroke] --> lean[Chest leans in]
+  mix[Loudness of kick and drums] --> nod[Head and spine nod]
+  twist --> ease[Eased in, then settles back square]
+  roll --> ease
+  lean --> ease
+```
+
+Each motion is split over two spine bones, so no single joint takes the whole bend, and each is
+eased, so a fast run does not make the body jump from piece to piece. All the amounts are plain
+numbers in the config: how far per unit of sideways distance, the limit, how fast it follows and
+how long it takes to settle. The first livelier setting was too much. Keeping one third of the
+increase over the stiff original was the value that stayed.
+
+## How a position is adjusted
+
+A request such as "the finger points outward" or "move the left leg out" is a description of a
+picture, so it starts from a picture and ends on one.
+
+```mermaid
+flowchart TD
+  ask[Request, ideally with a screenshot] --> repro[Build that character alone in a headless page]
+  repro --> look[Render from several angles, before, during and after a stroke]
+  look --> measure[Measure in the space the value is written in]
+  measure --> stage[Find the stage that moves it]
+  stage --> change[Change one value or one rule]
+  change --> look
+  look --> done[Check a second character]
+```
+
+Positions are written in the space of whatever they belong to, so they survive a character of
+another size:
+
+| What is placed                          | Written in                                                                        |
+| --------------------------------------- | --------------------------------------------------------------------------------- |
+| Strings, frets, pick spot, finger grips | The instrument's own space: along the neck, across the strings, out from the face |
+| Elbow hints, drum kit pieces            | Character heights, from the player's position                                     |
+| Legs and seat of the drummer            | World directions, because imported bones can hang off turned parents              |
+
+Numbers that settle an argument between eyes and code: the distance from where the wrist was asked
+to be to where it landed, the gap between two fingertips, the distance from a stick tip to its
+drum, and whether a limb is fully straight. A still picture can hide all four.
