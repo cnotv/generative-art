@@ -4,6 +4,7 @@ import type { DrumPiece } from './types'
 
 const WORLD_UP = new THREE.Vector3(0, 1, 0)
 const WORLD_RIGHT = new THREE.Vector3(1, 0, 0)
+const WORLD_FORWARD = new THREE.Vector3(0, 0, 1)
 
 /** The drummer's torso, turning toward the piece being played and leaning into each stroke. */
 export type DrummerTorso = {
@@ -51,12 +52,15 @@ export const createDrummerTorso = (model: THREE.Object3D): DrummerTorso => {
     secondsSinceHit = 0
   }
 
+  const rollTurn = new THREE.Quaternion()
   const rotateInWorld = (bone: THREE.Bone, twist: number, lean: number): void => {
     bone.parent?.updateWorldMatrix(true, false)
     bone.parent?.getWorldQuaternion(parentWorld)
     worldTurn
       .setFromAxisAngle(WORLD_UP, twist)
       .multiply(leanTurn.setFromAxisAngle(WORLD_RIGHT, lean))
+      // Leaning over toward the piece as well as turning to it.
+      .multiply(rollTurn.setFromAxisAngle(WORLD_FORWARD, -twist * TORSO_MOTION.roll))
     parentInverse.copy(parentWorld).invert()
     localTurn.copy(parentInverse).multiply(worldTurn).multiply(parentWorld)
     bone.quaternion.premultiply(localTurn)

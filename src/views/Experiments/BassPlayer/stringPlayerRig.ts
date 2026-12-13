@@ -53,6 +53,7 @@ import { createLegBounce } from './legBounce'
 import { createPickFlick } from './pickFlick'
 import { choosePluckSlot } from './plucking'
 import { isDamping, isLongNote, slapLift, slapRoll, slapStroke, vibratoOffset } from './technique'
+import { liftClearOfBody, readTorsoPoints } from './instrumentClearance'
 import { buildStrap } from './strap'
 import { createUpperBodyNod } from './upperBodyNod'
 import { createWaitingPose } from './waitingPose'
@@ -245,6 +246,8 @@ const strapInstrument = (
   instrument.group.scale.setScalar(characterHeight * spec.lengthToHeight)
   instrument.group.rotation.set(0, INSTRUMENT_NECK_YAW, INSTRUMENT_NECK_TILT, 'YZX')
   model.parent?.add(instrument.group)
+  const lift = liftClearOfBody(readTorsoPoints(model, instrument.group), spec.dimensions)
+  instrument.group.translateZ(lift * instrument.group.scale.z)
   holdBone.attach(instrument.group)
   buildStrap(model, instrument, holdBone, characterHeight)
 }

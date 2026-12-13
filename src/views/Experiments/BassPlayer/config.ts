@@ -646,12 +646,12 @@ export const NOD_STYLES: Record<BandMember, NodStyle> = {
     otherWeight: 0.15
   },
   drums: {
-    pitch: 0.1,
-    roll: 0.04,
-    yaw: 0.04,
-    spine: 0.02,
+    pitch: 0.22,
+    roll: 0.08,
+    yaw: 0.06,
+    spine: 0.1,
     knees: 0,
-    frequency: 0.8,
+    frequency: 1.2,
     ownWeight: 1,
     kickWeight: 1,
     otherWeight: 0.2
@@ -894,12 +894,20 @@ export const TORSO_BONES = ['mixamorigSpine', 'mixamorigSpine2']
  * seconds, and leans forward by the lean, in radians, on each stroke.
  */
 export const TORSO_MOTION = {
-  gain: 1.2,
-  limit: 0.32,
-  followSpeed: 3,
+  gain: 1.8,
+  limit: 0.5,
+  followSpeed: 7,
   settleSeconds: 1.1,
-  lean: 0.07
+  lean: 0.18,
+  roll: 0.4
 }
+
+/** How far under an instrument the body reaches: half its width at the body, then along the neck. */
+export const INSTRUMENT_BODY_HALF_WIDTH = 0.16
+export const INSTRUMENT_NECK_HALF_WIDTH = 0.04
+/** Room left between an instrument's back and the skin, and the furthest it may be pushed out. */
+export const INSTRUMENT_SKIN_GAP = 0.02
+export const INSTRUMENT_MAX_LIFT = 0.16
 
 /** A player quiet for this long, in seconds, while the song plays starts keeping time. */
 export const REST_AFTER_SECONDS = 1.5

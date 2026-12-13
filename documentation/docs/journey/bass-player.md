@@ -398,3 +398,11 @@ same way. Downloads often stand with their arms down, up to ninety degrees from 
 T pose, so every finger curled across the hand and through the neck. The arms and fingers are
 now posed like the built-in ones first, skin included, and only then are the axes turned. Hands
 larger for their arm than the built-in one's are shrunk, because the neck is sized for those.
+
+## Arms that never cross, and instruments clear of the body
+
+Giving each drum a fixed hand, and the other hand when that one was busy, crossed the arms
+whenever two of one hand's pieces sounded together. Hands are now chosen by where the pieces
+stand. Instruments hung at a set offset from the chest sank into thicker bodies and coats, so
+the offset is now only the start: the posed torso is measured under the instrument, which moves
+forward until its back clears it.
