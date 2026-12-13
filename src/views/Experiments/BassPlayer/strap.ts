@@ -1,15 +1,13 @@
 import * as THREE from 'three'
 import {
   STRAP_COLOR,
-  STRAP_END_PIN,
-  STRAP_HORN_BUTTON,
   STRAP_RAY_START,
   STRAP_SKIN_GAP,
   STRAP_SKIN_REACH,
   STRAP_WAYPOINTS,
   STRAP_WIDTH
 } from './config'
-import type { BassModel } from './types'
+import type { StringedInstrument } from './types'
 
 const STRAP_SEGMENTS = 160
 
@@ -75,18 +73,18 @@ const restOnSkin = (
 }
 
 /**
- * Lays a leather strap from the bass's horn button over the left shoulder and round the back to
- * its end pin, and hangs it from the same bone as the bass so both move with the body. Built
- * once, in the pose the bass was strapped on in.
- * @param model - The character, with the bass already strapped on
- * @param bass - The bass it holds
- * @param holdBone - The bone the bass hangs from
+ * Lays a leather strap from the instrument's horn button over the left shoulder and round the back to
+ * its end pin, and hangs it from the same bone as the instrument so both move with the body. Built
+ * once, in the pose the instrument was strapped on in.
+ * @param model - The character, with the instrument already strapped on
+ * @param instrument - The bass or guitar it holds
+ * @param holdBone - The bone the instrument hangs from
  * @param characterHeight - The character's height in world units
  * @returns The strap mesh, already attached to the hold bone
  */
 export const buildStrap = (
   model: THREE.Object3D,
-  bass: BassModel,
+  instrument: StringedInstrument,
   holdBone: THREE.Object3D,
   characterHeight: number
 ): THREE.Mesh => {
@@ -103,9 +101,9 @@ export const buildStrap = (
     )
   })
   const path = new THREE.CatmullRomCurve3([
-    bass.group.localToWorld(new THREE.Vector3(...STRAP_HORN_BUTTON)),
+    instrument.group.localToWorld(instrument.strapButtons[0].clone()),
     ...bodyPoints,
-    bass.group.localToWorld(new THREE.Vector3(...STRAP_END_PIN))
+    instrument.group.localToWorld(instrument.strapButtons[1].clone())
   ])
   const strap = new THREE.Mesh(
     bandAlong(
@@ -119,7 +117,7 @@ export const buildStrap = (
       side: THREE.DoubleSide
     })
   )
-  strap.name = 'bass-strap'
+  strap.name = `${instrument.group.name}-strap`
   strap.castShadow = true
   model.parent?.add(strap)
   holdBone.attach(strap)

@@ -272,3 +272,73 @@ same way from their own knuckles, which keeps them as far apart as the hand hold
 Fully parallel fingers then read as a closed, frozen hand. The resting tips now lean part of the
 way toward a fret each, which keeps them in order while opening the hand, and they curl away
 from the string as another finger presses, the little finger most, then settle as it lets go.
+
+## The band
+
+The bassist became one member of a band of four: up to two guitarists, the bassist and a drummer.
+Each song names the sounds every stringed part plays on, one list per guitarist, because a
+guitar part often switches sound inside a song (a chord sample for the riff, a muted one for the
+break). The drums need no list: a drum sound is recognised by its own name once the kit prefix
+is dropped, so `bd`, `garagekit_kick` and `linndrum_bd` all land on the kick. Claps and rim
+clicks are played on the snare, and a sound the kit has no piece for is left to the mix.
+
+```mermaid
+flowchart LR
+  Haps[Strudel haps] --> Bass[bass sound]
+  Haps --> Guitar1[guitar 1 sounds]
+  Haps --> Guitar2[guitar 2 sounds]
+  Haps --> Kit[drum name to kit piece]
+  Bass --> StringRig[string player rig]
+  Guitar1 --> StringRig
+  Guitar2 --> StringRig
+  Kit --> Drummer[drummer rig]
+```
+
+The guitar is the bass builder with another spec: six strings, a shorter neck, a rounder body and
+three pickups, sized so the arms reach the same way, which let the guitarists reuse the bassist's
+fretting and plucking unchanged. The controls only offer the members a song has a part for, so a
+song with one guitar part never shows a second guitarist.
+
+The drummer exposed a trap the bassist had hidden. Seating a character is a fixed leg pose, so it
+was set once when the rig was built, and the drummer stood up again on the first frame: something
+between frames puts the legs back. The bassist never showed it because its knee bounce rewrites
+the legs every frame anyway. A pose that must hold is reapplied every frame, not set once.
+
+The guitarists are not bassists with a different body. A guitar neck is wider and the body bigger
+for its length, so the same hand grips read as a bass: the guitar's fretting hand keeps its
+fingers arched in a chord grip, and its picking hand pinches a pick and sweeps it across every
+string the chord uses, down on one chord and up on the next, instead of plucking one string with a
+finger. Each grip belongs to the instrument's spec, so a new instrument brings its own hands.
+
+Moving alike made the band look like one animation four times, so each member has their own
+style: which way the head turns, how fast the follower swings, and how much each kind of sound
+drives it. The rhythm guitarist is driven by their own riff and bangs their head, the lead
+guitarist sways slowly and tilts sideways, almost deaf to the drums, the bassist is locked to the
+kick, and the drummer rocks on every hit.
+
+## Fitting the kit to the arms
+
+Laying a drum kit out by eye does not say whether the drummer can play it. A cymbal a little too
+far away still looks right in a still, while the stick stops short of it on every hit. What settled
+it was a temporary probe that struck each piece in turn and measured the gap between the stick tip
+and its target. A reachable piece reads the same gap as the snare, which is the height the stick
+rests above it; anything larger is how far the piece has to come in.
+
+Pulling pieces in creates the next problem: drums end up inside each other, or a cymbal stand runs
+through the drum below it. Both are plain distance checks on the floor plan, and both need doing
+after every move.
+
+```mermaid
+flowchart LR
+  A[Move a piece] --> B[Measure stick gap]
+  B --> C[Check drum overlaps and stands]
+  C -->|collides| A
+  C -->|clear| D[Look at it from above]
+```
+
+## Keeping time while resting
+
+A player whose part goes quiet while the song carries on taps a foot and nods now and then. Two
+things were not obvious. The toes lift about the foot bone's own sideways axis, but turning the
+foot outward has to happen about the world's vertical, because the bone's axes tilt with the leg
+above it. And the drummer's right foot belongs to the kick pedal, so the drummer taps with the left.
