@@ -7,7 +7,7 @@ sidebar_position: 133
 :::note Source files
 
 `src/views/Experiments/BassPlayer/BassPlayer.vue`, `bassPlayerRig.ts`, `bassModel.ts`,
-`fretboard.ts`, `handPositions.ts`, `config.ts`, `types.ts`.
+`loadCharacter.ts`, `fretboard.ts`, `handPositions.ts`, `config.ts`, `types.ts`.
 
 :::
 
@@ -342,3 +342,171 @@ A player whose part goes quiet while the song carries on taps a foot and nods no
 things were not obvious. The toes lift about the foot bone's own sideways axis, but turning the
 foot outward has to happen about the world's vertical, because the bone's axes tilt with the leg
 above it. And the drummer's right foot belongs to the kick pedal, so the drummer taps with the left.
+
+## Another body for the same bassist
+
+Every member has a character control of their own. The view opens with a different one on each, and a picked file goes to the bassist. A control takes a VRM, GLB or FBX model from the visitor's own disk. Nothing is uploaded or
+committed, which matters because character licences often allow using a model but not passing
+it on, and this repository and its previews are public.
+
+```mermaid
+flowchart LR
+  A[VRM humanoid map] --> B[Rename to Mixamo bone names]
+  B --> C[Face the audience, match hip height]
+  C --> D[Turn each bone's axes to the built-in rest pose]
+  D --> E[Bind the skin again]
+  E --> F[The same bass rig]
+```
+
+The rig was written against one Mixamo skeleton: fingers curl about their own local axis, and
+knees and neck bend about theirs. A VRM skeleton has every bone's axes aligned with the world,
+so driving it unchanged would curl fingers sideways. Rather than teach every solver a second
+convention, the loaded skeleton is rewritten once: each joint stays where it is and only its
+axes turn, and each bone's inverse bind matrix takes up the difference so nothing deforms.
+Binding the skin again looked simpler and tore apart every download that is not stored in its
+bind pose, which animated files often are not.
+
+A VRM says which bone is which. A GLB or FBX does not, so its bones are matched by name, for
+VRoid, Mixamo and the plain English names VRChat tools export. A skeleton with only two spine
+bones gets a third marked in, and missing fingertips are added. The FBX export keeps textures in
+a separate folder that a single file pick cannot reach, so the folder control takes the whole
+character folder and matches textures to the model by file name, or by the short name VRoid files get renamed to. Only VRM 0 is read by its map:
+version 1 falls back to the names.
+
+Downloaded GLB files added their own traps. Sites number the bone names, so each is also tried
+without its number. Two conventions can give one name to different bones (a left leg is the
+upper one in VRChat exports and the lower one in Mixamo), so there is one table per convention
+and the one that knows most bones wins. A hand without fingers gets the built-in character's,
+unseen. A model with no skeleton at all is refused: there is nothing to pose.
+
+## Characters in the repository
+
+Only models whose licence allows passing them on are committed, under `public/characters/`,
+with their credits beside them and in the dropdown. A downloaded model being free to use does
+not make it free to share: a marketplace's standard licence usually forbids it. The copies are
+shrunk (the stage draws colour and glow only, so the other maps were dead weight), and each is
+fetched only when picked.
+
+The drummer's seat is measured in world space for the same reason as the knee bounce: an
+imported skeleton's bones can be in centimetres and hang off turned parents, so a length read
+off a bone's local position means nothing.
+
+## Loaded arms have to rest where the built-in ones do
+
+Turning a loaded bone's axes onto the built-in orientation only works when the limb lies the
+same way. Downloads often stand with their arms down, up to ninety degrees from the built-in
+T pose, so every finger curled across the hand and through the neck. The arms and fingers are
+now posed like the built-in ones first, skin included, and only then are the axes turned. Hands
+larger for their arm than the built-in one's are shrunk, because the neck is sized for those.
+
+## Arms that never cross, and instruments clear of the body
+
+Giving each drum a fixed hand, and the other hand when that one was busy, crossed the arms
+whenever two of one hand's pieces sounded together. Hands are now chosen by where the pieces
+stand. Instruments hung at a set offset from the chest sank into thicker bodies and coats, so
+the offset is now only the start: the posed torso is measured under the instrument, which moves
+forward until its back clears it.
+
+## A finger that pointed away was an arm that was too short
+
+The picking index kept swinging outward while the guitarist played, although the hand looked
+right before the first note. Calming the fingertip flick did not cure it. The cause was one step
+earlier: the spot the pick was asked to reach was a little further from the shoulder than the arm
+is long. The wrist solver kept adding the miss to its correction until the correction hit its
+limit, leaving the arm locked straight, and the finger aim that ran afterwards stretched the index
+towards the string to cover the gap.
+
+```mermaid
+flowchart LR
+  target[Pick spot out of reach] --> windup[Wrist correction winds up]
+  windup --> straight[Arm locks straight]
+  straight --> aim[Index aimed at the string anyway]
+  aim --> outward[Finger points outward]
+```
+
+Moving the pick spot towards the neck brought it within reach. The thumb and index are now closed
+on the pick once, when the rig is built, and never aimed again: the only movement on a single note
+is a small turn of the wrist. When a hand pose looks wrong only while playing, measure how far the
+wrist landed from where it was asked to be before touching the fingers.
+
+## Why a hand is the hardest part of the band
+
+A hand has five chains of three joints each, sits at the end of an arm that must reach an exact
+spot, and is looked at closely from any angle. Every one of those joints can be right on its own
+while the hand as a whole reads as broken. The rig therefore decides a hand in stages, and each
+stage can undo the one before it.
+
+```mermaid
+flowchart TD
+  rest[Rest pose of the loaded skeleton] --> curl[Grip: each finger curled about its own hinge]
+  curl --> arm[Arm solved so the wrist hangs near the target]
+  arm --> turn[Hand turned: which way the fingers point and curl]
+  turn --> correct[Wrist corrected until the lead fingertip lands]
+  correct --> aim[Remaining fingers aimed or held]
+  aim --> prop[Pick placed between thumb and index]
+```
+
+What makes it hard:
+
+| Difficulty                                            | What goes wrong                                              | What the rig does                                                |
+| ----------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Downloaded skeletons turn their bone axes differently | A curl becomes a sideways twist                              | Rest pose and axes are rewritten once, on load                   |
+| Aiming a finger from its knuckle leaves its roll free | The finger reads as twisted                                  | The finger is rolled until its middle joint arches the right way |
+| An arm has a fixed length                             | The solver stretches it straight and a finger covers the gap | The target stays within reach                                    |
+| Two fingers must hold one small object                | They drift apart when aimed separately                       | They are closed on the pick once and then only the wrist moves   |
+| Hands differ in size between characters               | The same neck fits one and swallows another                  | Oversized hands are shrunk and fingers shortened                 |
+
+The two hands want opposite things. The fretting hand must change shape on every note, so its
+fingers are aimed every frame. The picking hand must look the same on every note, so its pinch is
+frozen.
+
+## Loosening the drummer, then holding back
+
+A drummer whose head alone moves reads as a statue with arms. What loosened the figure was
+spreading the movement along the spine, with several small motions that do not line up:
+
+```mermaid
+flowchart LR
+  hit[Drum hit] --> twist[Chest turns toward the piece struck]
+  hit --> roll[Chest tips over toward it]
+  stroke[Depth of the stroke] --> lean[Chest leans in]
+  mix[Loudness of kick and drums] --> nod[Head and spine nod]
+  twist --> ease[Eased in, then settles back square]
+  roll --> ease
+  lean --> ease
+```
+
+Each motion is split over two spine bones, so no single joint takes the whole bend, and each is
+eased, so a fast run does not make the body jump from piece to piece. All the amounts are plain
+numbers in the config: how far per unit of sideways distance, the limit, how fast it follows and
+how long it takes to settle. The first livelier setting was too much. Keeping one third of the
+increase over the stiff original was the value that stayed.
+
+## How a position is adjusted
+
+A request such as "the finger points outward" or "move the left leg out" is a description of a
+picture, so it starts from a picture and ends on one.
+
+```mermaid
+flowchart TD
+  ask[Request, ideally with a screenshot] --> repro[Build that character alone in a headless page]
+  repro --> look[Render from several angles, before, during and after a stroke]
+  look --> measure[Measure in the space the value is written in]
+  measure --> stage[Find the stage that moves it]
+  stage --> change[Change one value or one rule]
+  change --> look
+  look --> done[Check a second character]
+```
+
+Positions are written in the space of whatever they belong to, so they survive a character of
+another size:
+
+| What is placed                          | Written in                                                                        |
+| --------------------------------------- | --------------------------------------------------------------------------------- |
+| Strings, frets, pick spot, finger grips | The instrument's own space: along the neck, across the strings, out from the face |
+| Elbow hints, drum kit pieces            | Character heights, from the player's position                                     |
+| Legs and seat of the drummer            | World directions, because imported bones can hang off turned parents              |
+
+Numbers that settle an argument between eyes and code: the distance from where the wrist was asked
+to be to where it landed, the gap between two fingertips, the distance from a stick tip to its
+drum, and whether a limb is fully straight. A still picture can hide all four.

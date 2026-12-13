@@ -14,15 +14,21 @@ import {
   unregisterViewConfig,
   updateViewSchema
 } from '@/stores/viewConfig'
+import type { ControlOption } from '@/stores/viewConfig'
 import { useSceneViewStore } from '@/stores/sceneView'
 import LoadingOverlay from '@/components/LoadingOverlay.vue'
 import { drumPieceOfSound, readDrumHits } from './drumHits'
 import { createDrummerRig } from './drummerRig'
+import type { DrummerRig } from './drummerRig'
 import { createRestTime } from './restTime'
 import { accentWeights, readAudioAccent, readSoundingNotes } from './fretboard'
 import { buildStageLamps } from './stageLamps'
 import { buildStringedInstrument } from './stringedInstrument'
 import { createStringPlayerRig } from './stringPlayerRig'
+import type { StringPlayerRig } from './stringPlayerRig'
+import { loadCharacter } from './loadCharacter'
+import { createBandCast } from './bandCast'
+import { createTransport } from './transport'
 import type { BandMember, BandSong } from './types'
 import {
   AUTOPLAY_BY_DEFAULT,
@@ -32,13 +38,20 @@ import {
   BAND_QUERY,
   BAND_SONGS,
   BASS_SPEC,
+  BUILT_IN_CHARACTER,
+  CHARACTER_FILE_TYPE,
   CHARACTER_MODEL_PATH,
   CHARACTER_SCALE,
+  DEFAULT_CHARACTERS,
+  MINIPLAYER_BUTTONS,
+  PAUSE_BUTTON,
+  PLAY_BUTTON,
   DEFAULT_SONG_ID,
   DRUMMER_POSITION,
   GUITAR_BODY_COLORS,
   GUITAR_SPEC,
   NOD_STYLES,
+  REPO_CHARACTERS,
   SETUP_CONFIG,
   SONG_QUERY,
   STAGE_FADE,
@@ -108,8 +121,17 @@ const reactiveConfig = createReactiveConfig({
   guitar1: initialBand.includes('guitar1'),
   bass: initialBand.includes('bass'),
   guitar2: initialBand.includes('guitar2'),
-  drums: initialBand.includes('drums')
+  drums: initialBand.includes('drums'),
+  guitar1Character: DEFAULT_CHARACTERS.guitar1,
+  bassCharacter: DEFAULT_CHARACTERS.bass,
+  guitar2Character: DEFAULT_CHARACTERS.guitar2,
+  drumsCharacter: DEFAULT_CHARACTERS.drums,
+  characterFile: '',
+  /** Every file of a picked folder, object URL by name. */
+  characterFolder: {} as Record<string, string>
 })
+let seenFile = ''
+let seenFolder = ''
 
 /** Written by Strudel's drawer every frame and read by the animation loop, so kept out of Vue. */
 let activeHaps: unknown[] = []
@@ -139,26 +161,47 @@ const isOnStage = (member: BandMember): boolean => {
  */
 const signalingMember = (): BandMember | undefined => WAITING_SIGNAL_PREFERENCE.find(isOnStage)
 
+const loadedCharacters: ControlOption[] = []
+
 /**
- * The controls: the song, a checkbox for every member the song has a part for, play and stop.
+ * The controls: the song and its player, then for every member the song has a part for a checkbox
+ * and what they wear.
  * @param song - The song chosen
  * @returns The schema the config panel draws
  */
-const buildSchema = (song: BandSong | undefined) => ({
-  song: {
-    label: 'Song',
-    component: 'ButtonSelector',
-    options: playableSongs.map(({ id, label }) => ({ value: id, label }))
-  },
-  ...Object.fromEntries(
-    (song ? membersOf(song) : []).map((member) => [
-      member,
-      { label: BAND_MEMBER_LABELS[member], boolean: true }
-    ])
-  ),
-  play: { label: 'Play', callback: 'play' },
-  stop: { label: 'Stop', callback: 'stop' }
-})
+const buildSchema = (song: BandSong | undefined) => {
+  const characters = [
+    { value: BUILT_IN_CHARACTER, label: 'Built-in' },
+    ...REPO_CHARACTERS,
+    ...loadedCharacters
+  ]
+  return {
+    song: { label: 'Song', options: playableSongs.map(({ id, label }) => ({ value: id, label })) },
+    miniplayer: {
+      buttons: MINIPLAYER_BUTTONS.map((button) =>
+        button === PLAY_BUTTON && isPlaying ? PAUSE_BUTTON : button
+      )
+    },
+    ...Object.fromEntries(
+      (song ? membersOf(song) : []).map((member, turn) => [
+        `${member}Character`,
+        {
+          label: BAND_MEMBER_LABELS[member],
+          toggle: member,
+          options: characters,
+          sectionStart: turn === 0
+        }
+      ])
+    ),
+    characterFile: {
+      label: 'Load VRM, GLB or FBX',
+      file: CHARACTER_FILE_TYPE,
+      icon: 'upload' as const,
+      sectionStart: true
+    },
+    characterFolder: { label: 'Load FBX folder', file: '', folder: true, icon: 'folder' as const }
+  }
+}
 
 /**
  * Loads Strudel once. The promise is what is kept, not its result, so a second Play pressed while
@@ -189,22 +232,16 @@ const loadPlayback = (): Promise<StrudelPlayback> => {
   return playbackLoading
 }
 
-const play = async (): Promise<void> => {
-  const song = currentSong()
-  if (!song) return
-  isLoadingSong = true
-  const strudel = await loadPlayback()
-  const result = await strudel.evaluateCode(song.code)
-  isPlaying = result.success
-  if (!result.success) isLoadingSong = false
-}
-
-const stop = async (): Promise<void> => {
-  isPlaying = false
-  isLoadingSong = false
-  activeHaps = []
-  await playback?.stopPlayback()
-}
+const transport = createTransport({
+  load: loadPlayback,
+  code: () => currentSong()?.code,
+  onChange: (state) => {
+    isPlaying = state === 'playing'
+    isLoadingSong = state === 'loading' || (state === 'playing' && isLoadingSong)
+    if (!isPlaying) activeHaps = []
+    updateViewSchema(route.name as string, buildSchema(currentSong()))
+  }
+})
 
 /**
  * A phone only lets a page start sound inside a tap. Autoplay asks for the song before any tap,
@@ -219,7 +256,60 @@ const stopWaitingForTap = (): void =>
 
 function playOnTap(): void {
   stopWaitingForTap()
-  if (!isPlaying || isLoadingSong) void play()
+  if (!isPlaying || isLoadingSong) void transport.start()
+}
+
+type Player = {
+  character: THREE.Object3D
+  extras: THREE.Object3D[]
+  drummer: DrummerRig | null
+  strings: StringPlayerRig | null
+}
+
+/** The object URL of each texture picked along with a model, by the model's own URL. */
+const pickedTextures = new Map<string, Record<string, string>>()
+/** Set once the scene can take a loaded model. */
+let buildLoadedPlayer: ((member: BandMember, url: string) => Promise<Player>) | null = null
+
+const cast = createBandCast<Player>({
+  load: (member, url) =>
+    buildLoadedPlayer
+      ? buildLoadedPlayer(member, url)
+      : Promise.reject(new Error('The stage is not ready yet')),
+  onError: (member, stillWorn, error) => {
+    reactiveConfig.value[`${member}Character`] = stillWorn ?? BUILT_IN_CHARACTER
+    window.alert(error instanceof Error ? error.message : 'The character could not be loaded')
+  }
+})
+
+/**
+ * Dresses every member as their dropdown says.
+ * @returns Settled once they all wear it, or have kept what they had
+ */
+const dressBand = (): Promise<void[]> =>
+  Promise.all(
+    BAND_MEMBERS.map((member) => cast.wear(member, reactiveConfig.value[`${member}Character`]))
+  )
+
+/** Loads whatever the character controls now ask for; a picked model goes to the bassist. */
+const followCharacterControls = (): void => {
+  const { characterFile, characterFolder } = reactiveConfig.value
+  // An FBX folder may hold the same character as a VRM too: the FBX is what the folder is for.
+  const folderNames = Object.keys(characterFolder)
+  const folderModel =
+    folderNames.find((name) => /\.fbx$/i.test(name)) ??
+    folderNames.find((name) => /\.(glb|vrm)$/i.test(name))
+  const folderUrl = folderModel ? characterFolder[folderModel] : ''
+  if (characterFile && characterFile !== seenFile) {
+    reactiveConfig.value.bassCharacter = characterFile
+  }
+  if (folderUrl && folderUrl !== seenFolder) {
+    pickedTextures.set(folderUrl, characterFolder)
+    reactiveConfig.value.bassCharacter = folderUrl
+  }
+  seenFile = characterFile
+  seenFolder = folderUrl
+  if (buildLoadedPlayer) void dressBand()
 }
 
 let shownSongId = initialSongId
@@ -229,6 +319,7 @@ let shownSongId = initialSongId
  * keeps the song and who is on stage.
  */
 const handleConfigChange = (): void => {
+  followCharacterControls()
   const songId = String(reactiveConfig.value.song)
   void router.replace({
     query: {
@@ -240,7 +331,19 @@ const handleConfigChange = (): void => {
   if (songId === shownSongId) return
   shownSongId = songId
   updateViewSchema(route.name as string, buildSchema(currentSong()))
-  if (isPlaying) void play()
+  void transport.changeSong()
+}
+
+/**
+ * Moves along the song list, round from either end.
+ * @param step - 1 for the next song, -1 for the one before
+ */
+const skipSong = (step: number): void => {
+  const turn = playableSongs.findIndex(({ id }) => id === reactiveConfig.value.song)
+  const song = playableSongs[(turn + step + playableSongs.length) % playableSongs.length]
+  if (!song) return
+  reactiveConfig.value.song = song.id
+  handleConfigChange()
 }
 
 onMounted(async () => {
@@ -253,7 +356,12 @@ onMounted(async () => {
     reactiveConfig,
     buildSchema(currentSong()),
     handleConfigChange,
-    { play: () => void play(), stop: () => void stop() }
+    {
+      play: () => void transport.toggle(),
+      stop: () => void transport.stop(),
+      previous: () => skipSong(-1),
+      next: () => skipSong(1)
+    }
   )
 
   const setupConfig = {
@@ -267,7 +375,7 @@ onMounted(async () => {
     defineSetup: async ({ scene, world, getDelta, animate }) => {
       scene.fog = new THREE.Fog(STAGE_FADE.color, STAGE_FADE.near, STAGE_FADE.far)
       scene.add(stageLamps.group)
-      const loadCharacter = (member: BandMember) =>
+      const loadBandModel = (member: BandMember) =>
         getModel(scene, world, CHARACTER_MODEL_PATH, {
           name: `${member}-player`,
           position: member === 'drums' ? DRUMMER_POSITION : STRING_PLAYER_LINEUPS[2][0],
@@ -280,26 +388,37 @@ onMounted(async () => {
         })
       // One at a time: the model is cached after the first load, and each clone is cheap.
       const characters = await BAND_MEMBERS.reduce<
-        Promise<{ member: BandMember; character: Awaited<ReturnType<typeof loadCharacter>> }[]>
+        Promise<{ member: BandMember; character: Awaited<ReturnType<typeof loadBandModel>> }[]>
       >(
         async (loaded, member) => [
           ...(await loaded),
-          { member, character: await loadCharacter(member) }
+          { member, character: await loadBandModel(member) }
         ],
         Promise.resolve([])
       )
-      const players = characters.map(({ member, character }, turn) => {
-        const restTime = createRestTime(turn)
+      // Read before a rig poses any hand: what a loaded skeleton is turned to match. Taken from
+      // where the character stands, so a loaded one is measured as if both stood at the middle.
+      const builtInBassist = characters.find(({ member }) => member === 'bass')!.character
+      builtInBassist.updateMatrixWorld(true)
+      const restBones = new Map(
+        builtInBassist.getObjectsByProperty('isBone', true).map((bone) => [
+          bone.name,
+          {
+            position: bone.getWorldPosition(new THREE.Vector3()).sub(builtInBassist.position),
+            orientation: bone.getWorldQuaternion(new THREE.Quaternion())
+          }
+        ])
+      )
+      /**
+       * Rigs a character already on the stage as one of the band.
+       * @param member - Who they play
+       * @param character - The character, at its place
+       * @returns The player
+       */
+      const rigPlayer = (member: BandMember, character: THREE.Object3D): Player => {
         if (member === 'drums') {
           const drummer = createDrummerRig(character, NOD_STYLES.drums)
-          return {
-            member,
-            character,
-            extras: [drummer.kit.group],
-            drummer,
-            strings: null,
-            restTime
-          }
+          return { character, extras: [drummer.kit.group], drummer, strings: null }
         }
         const spec = member === 'bass' ? BASS_SPEC : GUITAR_SPEC
         const instrument = buildStringedInstrument(
@@ -307,8 +426,27 @@ onMounted(async () => {
           member === 'bass' ? spec.colors.body : GUITAR_BODY_COLORS[member]
         )
         const strings = createStringPlayerRig(character, instrument, spec, NOD_STYLES[member])
-        return { member, character, extras: [], drummer: null, strings, restTime }
-      })
+        return { character, extras: [], drummer: null, strings }
+      }
+      characters.forEach(({ member, character }) =>
+        cast.add(member, BUILT_IN_CHARACTER, rigPlayer(member, character))
+      )
+      buildLoadedPlayer = async (member, url) => {
+        const loaded = await loadCharacter(url, pickedTextures.get(url) ?? {}, restBones)
+        const { model, title = `Character ${loadedCharacters.length + 1}`, credit } = loaded
+        if (![...REPO_CHARACTERS, ...loadedCharacters].some(({ value }) => value === url)) {
+          loadedCharacters.push({ value: url, label: title, credit })
+          updateViewSchema(route.name as string, buildSchema(currentSong()))
+        }
+        model.position.set(...(member === 'drums' ? DRUMMER_POSITION : STRING_PLAYER_LINEUPS[2][0]))
+        scene.add(model)
+        const player = rigPlayer(member, model)
+        model.visible = false
+        player.extras.forEach((extra) => (extra.visible = false))
+        return player
+      }
+      await dressBand()
+      const restTimes = new Map(BAND_MEMBERS.map((member, turn) => [member, createRestTime(turn)]))
       const timelineManager = createTimelineManager()
       // Each player nods to their own mix: their part, then the kick, then the rest.
       const accentsCountedUntil = new Map<BandMember, number>()
@@ -327,10 +465,17 @@ onMounted(async () => {
           stageLamps.update(delta)
           const standing = BAND_MEMBERS.filter((member) => member !== 'drums' && isOnStage(member))
           const lineup = STRING_PLAYER_LINEUPS[standing.length - 1]
-          players.forEach(({ member, character, extras, drummer, strings, restTime }) => {
+          BAND_MEMBERS.forEach((member) => {
+            const player = cast.shown(member)
+            const restTime = restTimes.get(member)
+            if (!player || !restTime) return
+            const { character, extras, drummer, strings } = player
             const onStage = isOnStage(member)
-            character.visible = onStage
-            extras.forEach((extra) => (extra.visible = onStage))
+            cast.all(member).forEach((other) => {
+              const isShown = onStage && other === player
+              other.character.visible = isShown
+              other.extras.forEach((extra) => (extra.visible = isShown))
+            })
             if (!onStage || !song) return
             if (member !== 'drums') character.position.set(...lineup[standing.indexOf(member)])
             const ownSounds = soundsOf(song, member)
@@ -365,15 +510,17 @@ onMounted(async () => {
     }
   })
   // A browser that has not seen the visitor interact keeps the audio suspended until a tap.
-  if (shouldAutoplay) void play()
+  if (shouldAutoplay) void transport.start()
   store.setLightTransitionEnabled(false)
 })
 
 onUnmounted(() => {
   stopWaitingForTap()
-  void stop()
+  void transport.stop()
   store.cleanup()
   stageLamps.dispose()
+  loadedCharacters.forEach(({ value }) => URL.revokeObjectURL(value))
+  pickedTextures.forEach((textures) => Object.values(textures).forEach(URL.revokeObjectURL))
   unregisterViewConfig(route.name as string)
 })
 </script>

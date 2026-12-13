@@ -9,9 +9,9 @@ import type { HandSide, TwoBoneIkChain } from '@webgamekit/rig'
 import {
   DRUM_COLORS,
   DRUM_HAND_SPEED,
-  DRUM_KIT,
   FOREARM_TWIST_SHARE,
   DRUM_LEFT_ELBOW_POLE,
+  DRUM_LEFT_LEG_SPLAY,
   DRUM_RIGHT_ELBOW_POLE,
   HIPS_BONE,
   KICK_FOOT_ANGLE,
@@ -32,6 +32,7 @@ import {
 import { turnFootOut } from './footTurnOut'
 import { buildDrumKit } from './drumKit'
 import { createDrummerTorso } from './drummerTorso'
+import { assignHands } from './drumHands'
 import { createUpperBodyNod } from './upperBodyNod'
 import type { DrumHit, DrumKitModel, DrumPiece, NodStyle, RestMotion } from './types'
 
@@ -92,13 +93,28 @@ const sit = (model: THREE.Object3D): Seat => {
       }
     ]
   })
+  // Measured and placed in world space: an imported skeleton's bones may be in other units, and
+  // its hips may hang off a turned parent.
+  model.updateMatrixWorld(true)
+  // The left leg sits a little further out, clear of the kick drum.
+  const leftThigh = findBone(model, 'mixamorigLeftUpLeg')
+  legs.forEach(({ bone, seated }) => bone.quaternion.copy(seated))
+  model.updateMatrixWorld(true)
+  turnFootOut(leftThigh, DRUM_LEFT_LEG_SPLAY)
+  legs.find(({ bone }) => bone === leftThigh)?.seated.copy(leftThigh.quaternion)
   const thighLength = Math.max(
-    ...LEG_SIDES.map((side) => findBone(model, `mixamorig${side}Leg`).position.length())
+    ...LEG_SIDES.map((side) =>
+      findBone(model, `mixamorig${side}UpLeg`)
+        .getWorldPosition(new THREE.Vector3())
+        .distanceTo(findBone(model, `mixamorig${side}Leg`).getWorldPosition(new THREE.Vector3()))
+    )
   )
-  const seatedHipsY = hips.position.y - thighLength * (1 - Math.cos(SEATED_HIP_BEND))
+  const seatedHips = hips.getWorldPosition(new THREE.Vector3())
+  seatedHips.y -= thighLength * (1 - Math.cos(SEATED_HIP_BEND))
+  hips.parent?.worldToLocal(seatedHips)
   const hold = (): void => {
     legs.forEach(({ bone, seated }) => bone.quaternion.copy(seated))
-    hips.position.y = seatedHipsY
+    hips.position.copy(seatedHips)
   }
   hold()
   const foot = findBone(model, 'mixamorigRightFoot')
@@ -276,18 +292,6 @@ export type DrummerRig = {
 }
 
 /**
- * Which hand strikes a piece: its own, unless that hand already strikes something this frame.
- * @param piece - The piece struck
- * @param busy - The hands already striking this frame
- * @returns The hand
- */
-const handFor = (piece: StruckPiece, busy: Set<HandSide>): HandSide => {
-  const own = DRUM_KIT[piece].hand
-  if (!busy.has(own)) return own
-  return own === 'Left' ? 'Right' : 'Left'
-}
-
-/**
  * Seats a Mixamo character behind a drum kit with a stick in each hand and drives it from the
  * drum sounds: each stroke comes down onto its piece and rises again, the right foot presses the
  * kick, and the head and upper spine nod to the whole mix.
@@ -352,25 +356,21 @@ export const createDrummerRig = (model: THREE.Object3D, nodStyle: NodStyle): Dru
   const wristTarget = new THREE.Vector3()
   const shoulder = new THREE.Vector3()
   const poleWorld = new THREE.Vector3()
-  const busy = new Set<HandSide>()
+  const armOn = (side: HandSide): StickArm => arms[HAND_SIDES.indexOf(side)]
 
   const strike = (hits: readonly DrumHit[]): void => {
-    busy.clear()
-    hits.forEach(({ piece }) => {
-      if (piece === 'kick') {
-        secondsSinceKick = 0
-        return
+    if (hits.some(({ piece }) => piece === 'kick')) secondsSinceKick = 0
+    const struck = hits.flatMap(({ piece }) => (piece === 'kick' ? [] : [piece]))
+    assignHands(struck, { Left: armOn('Left').piece, Right: armOn('Right').piece }).forEach(
+      ({ side, piece }) => {
+        const arm = armOn(side)
+        arm.piece = piece
+        arm.secondsSinceStrike = 0
+        secondsSinceStroke = 0
+        torso.turnToward(piece)
+        kit.ring(piece)
       }
-      const side = handFor(piece, busy)
-      busy.add(side)
-      const arm = arms.find((candidate) => candidate.side === side)
-      if (!arm) return
-      arm.piece = piece
-      arm.secondsSinceStrike = 0
-      secondsSinceStroke = 0
-      torso.turnToward(piece)
-      kit.ring(piece)
-    })
+    )
   }
 
   /**

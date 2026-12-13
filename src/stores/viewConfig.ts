@@ -3,11 +3,26 @@ import { ref, shallowReactive, watch } from 'vue'
 import type { Ref } from 'vue'
 import { debounce } from '@/utils/lodash'
 
+/** Who made what an option stands for, shown when the chosen option is hovered. */
+export type OptionCredit = {
+  author: string
+  licence?: string
+  link?: string
+}
+
 export type ControlOption = {
+  credit?: OptionCredit
   value: string
   label: string
   color?: string
   disabled?: boolean
+}
+
+/** One icon button of a row, such as a player's transport. */
+export type ControlButton = {
+  callback: string
+  label: string
+  icon: 'previous' | 'play' | 'pause' | 'stop' | 'next'
 }
 
 export type ControlSchema = {
@@ -20,6 +35,14 @@ export type ControlSchema = {
   bezier?: boolean
   /** File input — value is the `accept` attribute (e.g. `'image/*'`). Config stores the object URL. */
   file?: string
+  /** A file input that picks a whole folder; config stores each file's object URL by name. */
+  folder?: boolean
+  /** Icon buttons drawn side by side, each running its callback. */
+  buttons?: ControlButton[]
+  /** Path of a boolean ticked beside this select, on one row under one label. */
+  toggle?: string
+  /** Draws a file control as a button with this icon rather than the native picker. */
+  icon?: 'upload' | 'folder'
   label?: string
   options?: string[] | ControlOption[]
   component?: string

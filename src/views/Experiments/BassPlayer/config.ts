@@ -221,7 +221,7 @@ export const BASS_SPEC: StringedInstrumentSpec = {
     bodyThickness: 0.045,
     bodyBevel: 0.008,
     neckStart: 0.09,
-    nutX: 0.84,
+    nutX: 0.72,
     bridgeX: -0.12,
     neckWidth: 0.042,
     neckThickness: 0.022,
@@ -333,7 +333,7 @@ export const GUITAR_SPEC: StringedInstrumentSpec = {
     neckPickupX: 0.04,
     bridgePickupX: -0.07,
     pickupLength: 0.02,
-    pluckX: -0.03,
+    pluckX: 0.07,
     inlayRadius: 0.004,
     tunerRadius: 0.0065,
     tunerKeyLength: 0.018
@@ -646,12 +646,12 @@ export const NOD_STYLES: Record<BandMember, NodStyle> = {
     otherWeight: 0.15
   },
   drums: {
-    pitch: 0.1,
-    roll: 0.04,
-    yaw: 0.04,
-    spine: 0.02,
+    pitch: 0.14,
+    roll: 0.053,
+    yaw: 0.047,
+    spine: 0.047,
     knees: 0,
-    frequency: 0.8,
+    frequency: 0.93,
     ownWeight: 1,
     kickWeight: 1,
     otherWeight: 0.2
@@ -819,6 +819,8 @@ export const DRUM_LEFT_ELBOW_POLE: CoordinateTuple = [0.5, 0.4, -0.25]
 export const DRUM_RIGHT_ELBOW_POLE: CoordinateTuple = [-0.5, 0.4, -0.25]
 /** The drummer sits: thighs forward to level, shins straight down, in radians at the hip and knee. */
 export const SEATED_HIP_BEND = 1.45
+/** How far the drummer's left thigh turns outward, in radians. */
+export const DRUM_LEFT_LEG_SPLAY = 0.25
 /** Both hands close round a stick. */
 export const STICK_GRIP_POSE: HandPoseDefinition = {
   thumb: [0.6, 0.5, 0.4],
@@ -837,7 +839,7 @@ export const PICK_SIZE = {
   width: 0.02,
   length: 0.022,
   thickness: 0.0012,
-  overhang: 0.009,
+  overhang: 0.012,
   cornerRadius: 0.006
 }
 export const PICK_COLOR = 0xe8d4a8
@@ -860,14 +862,8 @@ export const PICK_STROKE_SECONDS = 0.1
 export const PICK_STROKE_MIN_SECONDS = 0.12
 export const PICK_STROKE_REACH = 0.006
 export const PICK_STROKE_LIFT = 0.005
-/** On a single note the last two joints of the thumb and index bend this far each way, in radians. */
-export const PICK_FLICK_ANGLE = 0.6
-export const PICK_FLICK_JOINTS = [
-  'mixamorigRightHandThumb2',
-  'mixamorigRightHandThumb3',
-  'mixamorigRightHandIndex2',
-  'mixamorigRightHandIndex3'
-]
+/** On a single note the picking wrist turns this far each way, in radians. */
+export const PICK_WRIST_ROLL = 0.12
 
 /** The band's name, arched across the kick drum's front head in black script. */
 export const KICK_LOGO = {
@@ -892,12 +888,20 @@ export const TORSO_BONES = ['mixamorigSpine', 'mixamorigSpine2']
  * seconds, and leans forward by the lean, in radians, on each stroke.
  */
 export const TORSO_MOTION = {
-  gain: 1.2,
-  limit: 0.32,
-  followSpeed: 3,
+  gain: 1.4,
+  limit: 0.38,
+  followSpeed: 4.3,
   settleSeconds: 1.1,
-  lean: 0.07
+  lean: 0.107,
+  roll: 0.13
 }
+
+/** How far under an instrument the body reaches: half its width at the body, then along the neck. */
+export const INSTRUMENT_BODY_HALF_WIDTH = 0.16
+export const INSTRUMENT_NECK_HALF_WIDTH = 0.04
+/** Room left between an instrument's back and the skin, and the furthest it may be pushed out. */
+export const INSTRUMENT_SKIN_GAP = 0.02
+export const INSTRUMENT_MAX_LIFT = 0.16
 
 /** A player quiet for this long, in seconds, while the song plays starts keeping time. */
 export const REST_AFTER_SECONDS = 1.5
@@ -917,3 +921,425 @@ export const REST_NOD_EVERY_CYCLES = 4
 export const CYMBAL_ROCK_ANGLE = 0.22
 export const CYMBAL_ROCK_FREQUENCY = 3.5
 export const CYMBAL_ROCK_DECAY = 2.8
+
+/** The character the view starts with, as the Character control's value. */
+export const BUILT_IN_CHARACTER = 'built-in'
+export const CHARACTER_FILE_TYPE = '.vrm,.glb,.fbx'
+/** An FBX keeps its textures in other files; this cut-off keeps their clear parts clear. */
+export const FBX_ALPHA_TEST = 0.5
+/** Stands in for a texture that was not picked along with its model. */
+export const BLANK_TEXTURE =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII='
+/** Which Mixamo bone each VRM humanoid bone stands for. */
+export const VRM_BONE_NAMES: Record<string, string> = {
+  hips: 'mixamorigHips',
+  spine: 'mixamorigSpine',
+  chest: 'mixamorigSpine1',
+  upperChest: 'mixamorigSpine2',
+  neck: 'mixamorigNeck',
+  head: 'mixamorigHead',
+  leftShoulder: 'mixamorigLeftShoulder',
+  leftUpperArm: 'mixamorigLeftArm',
+  leftLowerArm: 'mixamorigLeftForeArm',
+  leftHand: 'mixamorigLeftHand',
+  leftUpperLeg: 'mixamorigLeftUpLeg',
+  leftLowerLeg: 'mixamorigLeftLeg',
+  leftFoot: 'mixamorigLeftFoot',
+  leftToes: 'mixamorigLeftToeBase',
+  leftThumbProximal: 'mixamorigLeftHandThumb1',
+  leftThumbIntermediate: 'mixamorigLeftHandThumb2',
+  leftThumbDistal: 'mixamorigLeftHandThumb3',
+  leftIndexProximal: 'mixamorigLeftHandIndex1',
+  leftIndexIntermediate: 'mixamorigLeftHandIndex2',
+  leftIndexDistal: 'mixamorigLeftHandIndex3',
+  leftMiddleProximal: 'mixamorigLeftHandMiddle1',
+  leftMiddleIntermediate: 'mixamorigLeftHandMiddle2',
+  leftMiddleDistal: 'mixamorigLeftHandMiddle3',
+  leftRingProximal: 'mixamorigLeftHandRing1',
+  leftRingIntermediate: 'mixamorigLeftHandRing2',
+  leftRingDistal: 'mixamorigLeftHandRing3',
+  leftLittleProximal: 'mixamorigLeftHandPinky1',
+  leftLittleIntermediate: 'mixamorigLeftHandPinky2',
+  leftLittleDistal: 'mixamorigLeftHandPinky3',
+  rightShoulder: 'mixamorigRightShoulder',
+  rightUpperArm: 'mixamorigRightArm',
+  rightLowerArm: 'mixamorigRightForeArm',
+  rightHand: 'mixamorigRightHand',
+  rightUpperLeg: 'mixamorigRightUpLeg',
+  rightLowerLeg: 'mixamorigRightLeg',
+  rightFoot: 'mixamorigRightFoot',
+  rightToes: 'mixamorigRightToeBase',
+  rightThumbProximal: 'mixamorigRightHandThumb1',
+  rightThumbIntermediate: 'mixamorigRightHandThumb2',
+  rightThumbDistal: 'mixamorigRightHandThumb3',
+  rightIndexProximal: 'mixamorigRightHandIndex1',
+  rightIndexIntermediate: 'mixamorigRightHandIndex2',
+  rightIndexDistal: 'mixamorigRightHandIndex3',
+  rightMiddleProximal: 'mixamorigRightHandMiddle1',
+  rightMiddleIntermediate: 'mixamorigRightHandMiddle2',
+  rightMiddleDistal: 'mixamorigRightHandMiddle3',
+  rightRingProximal: 'mixamorigRightHandRing1',
+  rightRingIntermediate: 'mixamorigRightHandRing2',
+  rightRingDistal: 'mixamorigRightHandRing3',
+  rightLittleProximal: 'mixamorigRightHandPinky1',
+  rightLittleIntermediate: 'mixamorigRightHandPinky2',
+  rightLittleDistal: 'mixamorigRightHandPinky3'
+}
+
+/**
+ * Which humanoid bone a skeleton's own bone name stands for, for files that do not say, one
+ * table per naming convention: the same name can mean different bones in two of them. Names are
+ * lower case, letters and digits, with any Mixamo prefix gone.
+ */
+export const BONE_NAME_TABLES: Record<string, string>[] = [
+  // VRoid
+  {
+    jbipchips: 'hips',
+    jbipcspine: 'spine',
+    jbipcchest: 'chest',
+    jbipcupperchest: 'upperChest',
+    jbipcneck: 'neck',
+    jbipchead: 'head',
+    jbiplshoulder: 'leftShoulder',
+    jbiplupperarm: 'leftUpperArm',
+    jbipllowerarm: 'leftLowerArm',
+    jbiplhand: 'leftHand',
+    jbiplupperleg: 'leftUpperLeg',
+    jbipllowerleg: 'leftLowerLeg',
+    jbiplfoot: 'leftFoot',
+    jbipltoebase: 'leftToes',
+    jbiplthumb1: 'leftThumbProximal',
+    jbiplthumb2: 'leftThumbIntermediate',
+    jbiplthumb3: 'leftThumbDistal',
+    jbiplindex1: 'leftIndexProximal',
+    jbiplindex2: 'leftIndexIntermediate',
+    jbiplindex3: 'leftIndexDistal',
+    jbiplmiddle1: 'leftMiddleProximal',
+    jbiplmiddle2: 'leftMiddleIntermediate',
+    jbiplmiddle3: 'leftMiddleDistal',
+    jbiplring1: 'leftRingProximal',
+    jbiplring2: 'leftRingIntermediate',
+    jbiplring3: 'leftRingDistal',
+    jbipllittle1: 'leftLittleProximal',
+    jbipllittle2: 'leftLittleIntermediate',
+    jbipllittle3: 'leftLittleDistal',
+    jbiprshoulder: 'rightShoulder',
+    jbiprupperarm: 'rightUpperArm',
+    jbiprlowerarm: 'rightLowerArm',
+    jbiprhand: 'rightHand',
+    jbiprupperleg: 'rightUpperLeg',
+    jbiprlowerleg: 'rightLowerLeg',
+    jbiprfoot: 'rightFoot',
+    jbiprtoebase: 'rightToes',
+    jbiprthumb1: 'rightThumbProximal',
+    jbiprthumb2: 'rightThumbIntermediate',
+    jbiprthumb3: 'rightThumbDistal',
+    jbiprindex1: 'rightIndexProximal',
+    jbiprindex2: 'rightIndexIntermediate',
+    jbiprindex3: 'rightIndexDistal',
+    jbiprmiddle1: 'rightMiddleProximal',
+    jbiprmiddle2: 'rightMiddleIntermediate',
+    jbiprmiddle3: 'rightMiddleDistal',
+    jbiprring1: 'rightRingProximal',
+    jbiprring2: 'rightRingIntermediate',
+    jbiprring3: 'rightRingDistal',
+    jbiprlittle1: 'rightLittleProximal',
+    jbiprlittle2: 'rightLittleIntermediate',
+    jbiprlittle3: 'rightLittleDistal'
+  },
+  // Mixamo and Ready Player Me
+  {
+    hips: 'hips',
+    spine: 'spine',
+    spine1: 'chest',
+    spine2: 'upperChest',
+    neck: 'neck',
+    head: 'head',
+    leftshoulder: 'leftShoulder',
+    leftarm: 'leftUpperArm',
+    leftforearm: 'leftLowerArm',
+    lefthand: 'leftHand',
+    leftupleg: 'leftUpperLeg',
+    leftleg: 'leftLowerLeg',
+    leftfoot: 'leftFoot',
+    lefttoebase: 'leftToes',
+    lefthandthumb1: 'leftThumbProximal',
+    lefthandthumb2: 'leftThumbIntermediate',
+    lefthandthumb3: 'leftThumbDistal',
+    lefthandindex1: 'leftIndexProximal',
+    lefthandindex2: 'leftIndexIntermediate',
+    lefthandindex3: 'leftIndexDistal',
+    lefthandmiddle1: 'leftMiddleProximal',
+    lefthandmiddle2: 'leftMiddleIntermediate',
+    lefthandmiddle3: 'leftMiddleDistal',
+    lefthandring1: 'leftRingProximal',
+    lefthandring2: 'leftRingIntermediate',
+    lefthandring3: 'leftRingDistal',
+    lefthandpinky1: 'leftLittleProximal',
+    lefthandpinky2: 'leftLittleIntermediate',
+    lefthandpinky3: 'leftLittleDistal',
+    rightshoulder: 'rightShoulder',
+    rightarm: 'rightUpperArm',
+    rightforearm: 'rightLowerArm',
+    righthand: 'rightHand',
+    rightupleg: 'rightUpperLeg',
+    rightleg: 'rightLowerLeg',
+    rightfoot: 'rightFoot',
+    righttoebase: 'rightToes',
+    righthandthumb1: 'rightThumbProximal',
+    righthandthumb2: 'rightThumbIntermediate',
+    righthandthumb3: 'rightThumbDistal',
+    righthandindex1: 'rightIndexProximal',
+    righthandindex2: 'rightIndexIntermediate',
+    righthandindex3: 'rightIndexDistal',
+    righthandmiddle1: 'rightMiddleProximal',
+    righthandmiddle2: 'rightMiddleIntermediate',
+    righthandmiddle3: 'rightMiddleDistal',
+    righthandring1: 'rightRingProximal',
+    righthandring2: 'rightRingIntermediate',
+    righthandring3: 'rightRingDistal',
+    righthandpinky1: 'rightLittleProximal',
+    righthandpinky2: 'rightLittleIntermediate',
+    righthandpinky3: 'rightLittleDistal'
+  },
+  // VRChat exports
+  {
+    hips: 'hips',
+    spine: 'spine',
+    chest: 'chest',
+    neck: 'neck',
+    head: 'head',
+    leftshoulder: 'leftShoulder',
+    leftarm: 'leftUpperArm',
+    leftelbow: 'leftLowerArm',
+    leftwrist: 'leftHand',
+    leftleg: 'leftUpperLeg',
+    leftknee: 'leftLowerLeg',
+    leftankle: 'leftFoot',
+    lefttoe: 'leftToes',
+    thumb0l: 'leftThumbProximal',
+    thumb1l: 'leftThumbIntermediate',
+    thumb2l: 'leftThumbDistal',
+    indexfinger1l: 'leftIndexProximal',
+    indexfinger2l: 'leftIndexIntermediate',
+    indexfinger3l: 'leftIndexDistal',
+    middlefinger1l: 'leftMiddleProximal',
+    middlefinger2l: 'leftMiddleIntermediate',
+    middlefinger3l: 'leftMiddleDistal',
+    ringfinger1l: 'leftRingProximal',
+    ringfinger2l: 'leftRingIntermediate',
+    ringfinger3l: 'leftRingDistal',
+    littlefinger1l: 'leftLittleProximal',
+    littlefinger2l: 'leftLittleIntermediate',
+    littlefinger3l: 'leftLittleDistal',
+    rightshoulder: 'rightShoulder',
+    rightarm: 'rightUpperArm',
+    rightelbow: 'rightLowerArm',
+    rightwrist: 'rightHand',
+    rightleg: 'rightUpperLeg',
+    rightknee: 'rightLowerLeg',
+    rightankle: 'rightFoot',
+    righttoe: 'rightToes',
+    thumb0r: 'rightThumbProximal',
+    thumb1r: 'rightThumbIntermediate',
+    thumb2r: 'rightThumbDistal',
+    indexfinger1r: 'rightIndexProximal',
+    indexfinger2r: 'rightIndexIntermediate',
+    indexfinger3r: 'rightIndexDistal',
+    middlefinger1r: 'rightMiddleProximal',
+    middlefinger2r: 'rightMiddleIntermediate',
+    middlefinger3r: 'rightMiddleDistal',
+    ringfinger1r: 'rightRingProximal',
+    ringfinger2r: 'rightRingIntermediate',
+    ringfinger3r: 'rightRingDistal',
+    littlefinger1r: 'rightLittleProximal',
+    littlefinger2r: 'rightLittleIntermediate',
+    littlefinger3r: 'rightLittleDistal'
+  },
+  // Unreal
+  {
+    pelvis: 'hips',
+    spine01: 'spine',
+    spine02: 'chest',
+    spine03: 'upperChest',
+    neck01: 'neck',
+    head: 'head',
+    claviclel: 'leftShoulder',
+    upperarml: 'leftUpperArm',
+    lowerarml: 'leftLowerArm',
+    handl: 'leftHand',
+    thighl: 'leftUpperLeg',
+    calfl: 'leftLowerLeg',
+    footl: 'leftFoot',
+    balll: 'leftToes',
+    thumb01l: 'leftThumbProximal',
+    thumb02l: 'leftThumbIntermediate',
+    thumb03l: 'leftThumbDistal',
+    index01l: 'leftIndexProximal',
+    index02l: 'leftIndexIntermediate',
+    index03l: 'leftIndexDistal',
+    middle01l: 'leftMiddleProximal',
+    middle02l: 'leftMiddleIntermediate',
+    middle03l: 'leftMiddleDistal',
+    ring01l: 'leftRingProximal',
+    ring02l: 'leftRingIntermediate',
+    ring03l: 'leftRingDistal',
+    pinky01l: 'leftLittleProximal',
+    pinky02l: 'leftLittleIntermediate',
+    pinky03l: 'leftLittleDistal',
+    clavicler: 'rightShoulder',
+    upperarmr: 'rightUpperArm',
+    lowerarmr: 'rightLowerArm',
+    handr: 'rightHand',
+    thighr: 'rightUpperLeg',
+    calfr: 'rightLowerLeg',
+    footr: 'rightFoot',
+    ballr: 'rightToes',
+    thumb01r: 'rightThumbProximal',
+    thumb02r: 'rightThumbIntermediate',
+    thumb03r: 'rightThumbDistal',
+    index01r: 'rightIndexProximal',
+    index02r: 'rightIndexIntermediate',
+    index03r: 'rightIndexDistal',
+    middle01r: 'rightMiddleProximal',
+    middle02r: 'rightMiddleIntermediate',
+    middle03r: 'rightMiddleDistal',
+    ring01r: 'rightRingProximal',
+    ring02r: 'rightRingIntermediate',
+    ring03r: 'rightRingDistal',
+    pinky01r: 'rightLittleProximal',
+    pinky02r: 'rightLittleIntermediate',
+    pinky03r: 'rightLittleDistal'
+  },
+  // Blender Rigify
+  {
+    spine: 'hips',
+    spine001: 'spine',
+    spine002: 'chest',
+    spine003: 'upperChest',
+    spine004: 'neck',
+    spine006: 'head',
+    shoulderl: 'leftShoulder',
+    upperarml: 'leftUpperArm',
+    forearml: 'leftLowerArm',
+    handl: 'leftHand',
+    thighl: 'leftUpperLeg',
+    shinl: 'leftLowerLeg',
+    footl: 'leftFoot',
+    toel: 'leftToes',
+    shoulderr: 'rightShoulder',
+    upperarmr: 'rightUpperArm',
+    forearmr: 'rightLowerArm',
+    handr: 'rightHand',
+    thighr: 'rightUpperLeg',
+    shinr: 'rightLowerLeg',
+    footr: 'rightFoot',
+    toer: 'rightToes'
+  }
+]
+
+/** What a loaded skeleton needs for the bass to be played on it. */
+export const REQUIRED_HUMAN_BONES = [
+  'hips',
+  'spine',
+  'chest',
+  'neck',
+  'head',
+  'leftUpperArm',
+  'leftLowerArm',
+  'leftHand',
+  'leftUpperLeg',
+  'leftLowerLeg',
+  'leftFoot',
+  'rightUpperArm',
+  'rightLowerArm',
+  'rightHand',
+  'rightUpperLeg',
+  'rightLowerLeg',
+  'rightFoot'
+]
+
+/** The characters shipped with the view, each labelled with the credit its licence asks for. */
+export const REPO_CHARACTERS = [
+  {
+    value: '/characters/daren.glb',
+    label: 'Daren (Egunoff, CC BY)',
+    credit: {
+      author: 'Egunoff',
+      licence: 'CC BY 4.0',
+      link: 'https://sketchfab.com/3d-models/daren-lod-man-character-682af9b4e83b4bcbba145b2596ba2abe'
+    }
+  },
+  {
+    value: '/characters/peter.glb',
+    label: 'Peter (Egunoff, CC BY)',
+    credit: {
+      author: 'Egunoff',
+      licence: 'CC BY 4.0',
+      link: 'https://sketchfab.com/3d-models/peter-lod-man-character-9e0ac71481c64583be270f1c444686ee'
+    }
+  },
+  {
+    value: '/characters/animated-man.glb',
+    label: 'Animated man (gbarzu, CC BY)',
+    credit: {
+      author: 'gbarzu',
+      licence: 'CC BY 4.0',
+      link: 'https://sketchfab.com/3d-models/free-animated-male-character-in-blender-c1ab1ccbd3d74291a70e7c54787cce96'
+    }
+  },
+  {
+    value: '/characters/ready-player-me-woman-purple.glb',
+    label: 'Purple hair (Ready Player Me, CC BY-NC-SA)',
+    credit: {
+      author: 'Ready Player Me',
+      licence: 'CC BY-NC-SA 4.0',
+      link: 'https://sketchfab.com/3d-models/ready-player-me-female-character-c6dae45c122e4b3f9e1ad91ffa7c8a1f'
+    }
+  },
+  {
+    value: '/characters/ready-player-me-woman-black.glb',
+    label: 'Black hair (Ready Player Me, CC BY-NC-SA)',
+    credit: {
+      author: 'Ready Player Me',
+      licence: 'CC BY-NC-SA 4.0',
+      link: 'https://sketchfab.com/3d-models/ready-player-me-female-character-f2791ae3c40c4920a158f96c7dc46f53'
+    }
+  },
+  {
+    value: '/characters/cyberpunk-rocker.glb',
+    label: 'Rocker (Ready Player Me, CC BY-NC-SA)',
+    credit: {
+      author: 'Ready Player Me',
+      licence: 'CC BY-NC-SA 4.0',
+      link: 'https://sketchfab.com/3d-models/readyplayerme-cyberpunk-5d0fcf3893ea4d599cc54f2703d9efa1'
+    }
+  },
+  {
+    value: '/characters/cyberpunk-mohawk.glb',
+    label: 'Mohawk (Ready Player Me, CC BY-NC-SA)',
+    credit: {
+      author: 'Ready Player Me',
+      licence: 'CC BY-NC-SA 4.0',
+      link: 'https://sketchfab.com/3d-models/readyplayerme-cyberpunk-5881c7e4431d44058325b4be4d8d30dc'
+    }
+  }
+]
+
+/** What each band member wears when the view opens. */
+export const DEFAULT_CHARACTERS = {
+  guitar1: '/characters/ready-player-me-woman-purple.glb',
+  bass: '/characters/cyberpunk-rocker.glb',
+  guitar2: '/characters/cyberpunk-mohawk.glb',
+  drums: '/characters/peter.glb'
+}
+
+/** The player under the song list, left to right; while a song sounds, play becomes pause. */
+export const PLAY_BUTTON = { callback: 'play', label: 'Play', icon: 'play' as const }
+export const PAUSE_BUTTON = { callback: 'play', label: 'Pause', icon: 'pause' as const }
+export const MINIPLAYER_BUTTONS = [
+  { callback: 'previous', label: 'Previous song', icon: 'previous' as const },
+  PLAY_BUTTON,
+  { callback: 'stop', label: 'Stop', icon: 'stop' as const },
+  { callback: 'next', label: 'Next song', icon: 'next' as const }
+]

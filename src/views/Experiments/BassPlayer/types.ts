@@ -283,3 +283,12 @@ export type PlayFrame = {
   /** How the player keeps time when quiet */
   rest: RestMotion
 }
+
+/** One joint of a VRM file's humanoid map: what it is and the node that is it. */
+export type VrmHumanBone = { humanBone: string; node: THREE.Object3D }
+
+/** Where a bone of the built-in character rests, in world space. */
+export type RestBone = { position: THREE.Vector3; orientation: THREE.Quaternion }
+
+/** Where the band's song is: nothing asked for, on its way, sounding or held. */
+export type TransportState = 'stopped' | 'loading' | 'playing' | 'paused'

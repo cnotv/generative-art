@@ -25,6 +25,10 @@ const props = defineProps<{
   placeholder?: string
   disabled?: boolean
   class?: string
+  /** Accessible name, for a select with no label of its own. */
+  label?: string
+  /** Keeps a long choice on one line, cut short. */
+  truncate?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -43,11 +47,18 @@ const selectedLabel = computed(
     @update:model-value="emit('update:modelValue', $event)"
   >
     <SelectTrigger
-      :class="cn('select__trigger', { 'select__trigger--icon': !!$slots.icon }, $props.class)"
+      :class="
+        cn(
+          'select__trigger',
+          { 'select__trigger--icon': !!$slots.icon, 'select__trigger--truncate': truncate },
+          $props.class
+        )
+      "
+      :aria-label="label"
       :title="$slots.icon ? (selectedLabel ?? placeholder) : undefined"
     >
       <slot name="icon" />
-      <span :class="{ 'sr-only': !!$slots.icon }">
+      <span :class="['select__value', { 'sr-only': !!$slots.icon }]">
         <SelectValue :placeholder="placeholder ?? 'Select...'" />
       </span>
       <ChevronDown class="h-4 w-4 opacity-50" />
@@ -113,6 +124,18 @@ const selectedLabel = computed(
 .select__trigger--icon {
   width: auto;
   gap: var(--spacing-2);
+}
+
+.select__trigger--truncate {
+  gap: var(--spacing-2);
+  padding: 0.25rem 0.5rem;
+}
+
+.select__trigger--truncate .select__value {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .select__content {

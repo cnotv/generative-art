@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { FolderUp, Info, Pause, Play, SkipBack, SkipForward, Square, Upload } from 'lucide-vue-next'
+import IconButton from '@/components/IconButton.vue'
 import { Slider } from '@/components/ui/slider'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
+import { HoverCard } from '@/components/ui/hover-card'
 import { CoordinateInput } from '@/components/ui/coordinate-input'
 import ColorPicker from '@/components/ui/color-picker/ColorPicker.vue'
 import ButtonSelector from '@/components/ui/button-selector/ButtonSelector.vue'
@@ -38,11 +41,15 @@ const isControlSchema = (object: any): object is ControlSchema => {
     'color',
     'bezier',
     'file',
+    'folder',
     'label',
     'options',
     'component',
     'direction',
     'callback',
+    'buttons',
+    'toggle',
+    'icon',
     'sectionStart',
     'queryParam'
   ]
@@ -117,10 +124,44 @@ const handleCheckboxUpdate = (path: string, value: boolean) => {
 
 const handleFileUpdate = (path: string, event: Event) => {
   const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (!file) return
-  props.onUpdate(path, URL.createObjectURL(file))
+  const files = [...(input.files ?? [])]
+  if (files.length === 0) return
+  // A folder gives every file's object URL by name; a single file just its own.
+  props.onUpdate(
+    path,
+    input.webkitdirectory
+      ? Object.fromEntries(files.map((file) => [file.name, URL.createObjectURL(file)]))
+      : URL.createObjectURL(files[0])
+  )
 }
+
+const BUTTON_ICONS = {
+  previous: SkipBack,
+  play: Play,
+  pause: Pause,
+  stop: Square,
+  next: SkipForward
+}
+
+const FILE_ICONS = { upload: Upload, folder: FolderUp }
+
+/**
+ * Opens the native picker hidden beside the button that was pressed.
+ * @param event - The press on the button
+ */
+const openPicker = (event: Event) => {
+  const button = event.currentTarget as HTMLElement
+  ;(button.nextElementSibling as HTMLInputElement | null)?.click()
+}
+
+/**
+ * The credit of the option a row's select is on.
+ * @param path - The select's path
+ * @param options - Its options
+ * @returns The credit, if that option has one
+ */
+const creditOf = (path: string, options: string[] | ControlOption[] = []) =>
+  normalizeOptions(options).find((option) => option.value === props.getValue(path))?.credit
 
 const handleSelectUpdate = (path: string, value: string) => {
   props.onUpdate(path, value)
@@ -176,6 +217,21 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
         </Button>
       </template>
 
+      <template v-else-if="control.schema.buttons !== undefined">
+        <div class="config-controls__button-row">
+          <IconButton
+            v-for="button in control.schema.buttons"
+            :key="button.callback"
+            variant="outline"
+            :title="button.label"
+            :aria-label="button.label"
+            @click="onAction?.(button.callback)"
+          >
+            <component :is="BUTTON_ICONS[button.icon]" />
+          </IconButton>
+        </div>
+      </template>
+
       <template v-else-if="control.schema.component === 'CoordinateInput'">
         <CoordinateInput
           :model-value="getValue(control.path)"
@@ -185,6 +241,58 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
           :step="control.schema.step"
           @update:model-value="onUpdate(control.path, $event)"
         />
+      </template>
+
+      <template v-else-if="control.schema.toggle !== undefined">
+        <div class="config-controls__toggle-row">
+          <input
+            :id="control.path"
+            type="checkbox"
+            :checked="getValue(control.schema.toggle)"
+            class="config-controls__checkbox"
+            @change="
+              handleCheckboxUpdate(
+                control.schema.toggle!,
+                ($event.target as HTMLInputElement).checked
+              )
+            "
+          />
+          <label :for="control.path" class="config-controls__toggle-label text-xs font-medium">
+            {{ control.schema.label ?? formatLabel(control.key) }}
+          </label>
+          <Select
+            :model-value="String(getValue(control.path) || '')"
+            :options="normalizeOptions(control.schema.options ?? [])"
+            :label="`${control.schema.label ?? formatLabel(control.key)} choice`"
+            truncate
+            class="h-7 text-xs"
+            @update:model-value="handleSelectUpdate(control.path, $event)"
+          />
+          <HoverCard v-if="creditOf(control.path, control.schema.options)">
+            <IconButton
+              size="xs"
+              title=""
+              :aria-label="`${control.schema.label ?? formatLabel(control.key)} credit`"
+            >
+              <Info />
+            </IconButton>
+            <template #content>
+              <p>By {{ creditOf(control.path, control.schema.options)?.author }}</p>
+              <p v-if="creditOf(control.path, control.schema.options)?.licence">
+                {{ creditOf(control.path, control.schema.options)?.licence }}
+              </p>
+              <a
+                v-if="creditOf(control.path, control.schema.options)?.link"
+                class="config-controls__credit-link"
+                :href="creditOf(control.path, control.schema.options)?.link"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Model page
+              </a>
+            </template>
+          </HoverCard>
+        </div>
       </template>
 
       <template
@@ -269,12 +377,26 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
         />
       </template>
 
+      <template v-else-if="control.schema.file !== undefined && control.schema.icon">
+        <Button variant="outline" size="sm" class="w-full gap-2 text-xs" @click="openPicker">
+          <component :is="FILE_ICONS[control.schema.icon]" class="config-controls__file-icon" />
+          {{ control.schema.label ?? formatLabel(control.key) }}
+        </Button>
+        <input
+          type="file"
+          hidden
+          :accept="control.schema.file"
+          :webkitdirectory="control.schema.folder"
+          @change="handleFileUpdate(control.path, $event)"
+        />
+      </template>
+
       <template v-else-if="control.schema.file !== undefined">
         <label class="text-xs font-medium config-controls__file-label">
           {{ control.schema.label ?? formatLabel(control.key) }}
           <div class="config-controls__file-row">
             <img
-              v-if="getValue(control.path)"
+              v-if="getValue(control.path) && control.schema.file.startsWith('image')"
               :src="getValue(control.path)"
               class="config-controls__file-preview"
               alt="Texture preview"
@@ -282,6 +404,7 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
             <input
               type="file"
               :accept="control.schema.file"
+              :webkitdirectory="control.schema.folder"
               class="config-controls__file-input"
               @change="handleFileUpdate(control.path, $event)"
             />
@@ -413,6 +536,32 @@ const handleButtonSelectorUpdate = (path: string, value: string) => {
 
 .config-controls__inline-input[type='number'] {
   appearance: textfield;
+}
+
+.config-controls__button-row {
+  display: flex;
+  justify-content: center;
+  gap: var(--spacing-2);
+}
+
+.config-controls__toggle-row {
+  display: grid;
+  grid-template-columns: auto 3.5rem minmax(0, 1fr) var(--btn-xs-height);
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.config-controls__toggle-label {
+  cursor: pointer;
+}
+
+.config-controls__file-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.config-controls__credit-link {
+  text-decoration: underline;
 }
 
 .config-controls__color-row {
