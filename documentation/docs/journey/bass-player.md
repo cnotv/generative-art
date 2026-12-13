@@ -315,3 +315,30 @@ style: which way the head turns, how fast the follower swings, and how much each
 drives it. The rhythm guitarist is driven by their own riff and bangs their head, the lead
 guitarist sways slowly and tilts sideways, almost deaf to the drums, the bassist is locked to the
 kick, and the drummer rocks on every hit.
+
+## Fitting the kit to the arms
+
+Laying a drum kit out by eye does not say whether the drummer can play it. A cymbal a little too
+far away still looks right in a still, while the stick stops short of it on every hit. What settled
+it was a temporary probe that struck each piece in turn and measured the gap between the stick tip
+and its target. A reachable piece reads the same gap as the snare, which is the height the stick
+rests above it; anything larger is how far the piece has to come in.
+
+Pulling pieces in creates the next problem: drums end up inside each other, or a cymbal stand runs
+through the drum below it. Both are plain distance checks on the floor plan, and both need doing
+after every move.
+
+```mermaid
+flowchart LR
+  A[Move a piece] --> B[Measure stick gap]
+  B --> C[Check drum overlaps and stands]
+  C -->|collides| A
+  C -->|clear| D[Look at it from above]
+```
+
+## Keeping time while resting
+
+A player whose part goes quiet while the song carries on taps a foot and nods now and then. Two
+things were not obvious. The toes lift about the foot bone's own sideways axis, but turning the
+foot outward has to happen about the world's vertical, because the bone's axes tilt with the leg
+above it. And the drummer's right foot belongs to the kick pedal, so the drummer taps with the left.
