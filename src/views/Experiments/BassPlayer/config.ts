@@ -751,12 +751,12 @@ export const DRUM_KIT: Record<
     cymbal: boolean
   }
 > = {
-  snare: { position: [0, 0.52, 0.48], radius: 0.1, tilt: 0.12, hand: 'Right', cymbal: false },
-  hihat: { position: [0.35, 0.58, 0.4], radius: 0.1, tilt: 0.05, hand: 'Left', cymbal: true },
+  snare: { position: [0, 0.52, 0.39], radius: 0.1, tilt: 0.12, hand: 'Right', cymbal: false },
+  hihat: { position: [0.31, 0.58, 0.24], radius: 0.1, tilt: 0.05, hand: 'Left', cymbal: true },
   highTom: { position: [0.15, 0.61, 0.51], radius: 0.085, tilt: 0.6, hand: 'Left', cymbal: false },
   lowTom: { position: [-0.15, 0.61, 0.51], radius: 0.09, tilt: 0.6, hand: 'Right', cymbal: false },
   floorTom: {
-    position: [-0.39, 0.48, 0.38],
+    position: [-0.37, 0.48, 0.22],
     radius: 0.12,
     tilt: 0.05,
     hand: 'Right',
