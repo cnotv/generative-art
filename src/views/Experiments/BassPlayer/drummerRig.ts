@@ -408,7 +408,7 @@ export const createDrummerRig = (model: THREE.Object3D, nodStyle: NodStyle): Dru
     kickFoot.foot.quaternion
       .copy(kickFoot.footRest)
       .multiply(
-        footTurn.setFromAxisAngle(X_AXIS, KICK_FOOT_ANGLE * (strokeDepth(secondsSinceKick) - 1))
+        footTurn.setFromAxisAngle(X_AXIS, KICK_FOOT_ANGLE * (1 - strokeDepth(secondsSinceKick)))
       )
     model.updateMatrixWorld(true)
     arms.forEach((arm) => swing(arm, delta))
