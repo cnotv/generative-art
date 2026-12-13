@@ -31,7 +31,6 @@ import {
   CHARACTER_MODEL_PATH,
   CHARACTER_SCALE,
   DEFAULT_SONG_ID,
-  HIPS_BONE,
   SETUP_CONFIG,
   SONG_QUERY,
   STAGE_FADE,
@@ -255,19 +254,21 @@ onMounted(async () => {
       })
       // Read before the rig poses any hand: what a loaded character's skeleton is turned to match.
       character.updateMatrixWorld(true)
-      const restOrientations = new Map(
-        character
-          .getObjectsByProperty('isBone', true)
-          .map((bone) => [bone.name, bone.getWorldQuaternion(new THREE.Quaternion())])
+      const restBones = new Map(
+        character.getObjectsByProperty('isBone', true).map((bone) => [
+          bone.name,
+          {
+            position: bone.getWorldPosition(new THREE.Vector3()),
+            orientation: bone.getWorldQuaternion(new THREE.Quaternion())
+          }
+        ])
       )
-      const hipsHeight =
-        character.getObjectByName(HIPS_BONE)?.getWorldPosition(new THREE.Vector3()).y ?? 0
       const addPlayer = (id: string, model: THREE.Object3D): void => {
         players.set(id, { model, rig: createBassPlayerRig(model, buildBassModel()) })
       }
       addPlayer(BUILT_IN_CHARACTER, character)
       addCharacter = async (url, textures) => {
-        const loaded = await loadCharacter(url, textures, restOrientations, hipsHeight)
+        const loaded = await loadCharacter(url, textures, restBones)
         const { model, title = `Character ${loadedCharacters.length + 1}` } = loaded
         scene.add(model)
         addPlayer(url, model)

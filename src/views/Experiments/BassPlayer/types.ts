@@ -126,3 +126,6 @@ export type AudioAccent = { accent: number; countedUntil: number }
 
 /** One joint of a VRM file's humanoid map: what it is and the node that is it. */
 export type VrmHumanBone = { humanBone: string; node: THREE.Object3D }
+
+/** Where a bone of the built-in character rests, in world space. */
+export type RestBone = { position: THREE.Vector3; orientation: THREE.Quaternion }

@@ -292,7 +292,9 @@ The rig was written against one Mixamo skeleton: fingers curl about their own lo
 knees and neck bend about theirs. A VRM skeleton has every bone's axes aligned with the world,
 so driving it unchanged would curl fingers sideways. Rather than teach every solver a second
 convention, the loaded skeleton is rewritten once: each joint stays where it is and only its
-axes turn, then the skin is bound again so nothing deforms.
+axes turn, and each bone's inverse bind matrix takes up the difference so nothing deforms.
+Binding the skin again looked simpler and tore apart every download that is not stored in its
+bind pose, which animated files often are not.
 
 A VRM says which bone is which. A GLB or FBX does not, so its bones are matched by name, for
 VRoid, Mixamo and the plain English names VRChat tools export. A skeleton with only two spine
@@ -300,3 +302,9 @@ bones gets a third marked in, and missing fingertips are added. The FBX export k
 a separate folder that a single file pick cannot reach, so the folder control takes the whole
 character folder and matches textures to the model by file name, or by the short name VRoid files get renamed to. Only VRM 0 is read by its map:
 version 1 falls back to the names.
+
+Downloaded GLB files added their own traps. Sites number the bone names, so each is also tried
+without its number. Two conventions can give one name to different bones (a left leg is the
+upper one in VRChat exports and the lower one in Mixamo), so there is one table per convention
+and the one that knows most bones wins. A hand without fingers gets the built-in character's,
+unseen. A model with no skeleton at all is refused: there is nothing to pose.

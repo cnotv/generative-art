@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { conformToRig, findTexture, readHumanBones } from './loadCharacter'
+import type { RestBone } from './types'
 
 const bone = (name: string, x: number, y: number, parent: THREE.Object3D): THREE.Bone => {
   const child = new THREE.Bone()
@@ -21,34 +22,62 @@ const buildSkeleton = () => {
   return { scene, hips, hand, distal }
 }
 
+const rest = (x: number, y: number, orientation = new THREE.Quaternion()): RestBone => ({
+  position: new THREE.Vector3(x, y, 0),
+  orientation
+})
+
+const turned = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2)
+
 const reference = new Map([
-  ['mixamorigHips', new THREE.Quaternion()],
-  [
-    'mixamorigLeftHand',
-    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2)
-  ]
+  ['mixamorigHips', rest(0, 2)],
+  ['mixamorigLeftFoot', rest(0.2, 0)],
+  ['mixamorigLeftHand', rest(1, 3, turned)],
+  ['mixamorigLeftHandIndex1', rest(1.2, 3)],
+  ['mixamorigLeftHandIndex2', rest(1.3, 3)]
 ])
+
+/** A skeleton of bare bones, one per name, all under one group. */
+const named = (...names: string[]): THREE.Group => {
+  const body = new THREE.Group()
+  names.forEach((name) => bone(name, 0, 0, body))
+  return body
+}
 
 describe('readHumanBones', () => {
   it.each([
-    ['J_Bip_L_UpperArm', 'leftUpperArm'],
-    ['Right_elbow', 'rightLowerArm'],
-    ['LittleFinger1_L', 'leftLittleProximal'],
-    ['Thumb0_R', 'rightThumbProximal'],
-    ['mixamorigLeftUpLeg', 'leftUpperLeg']
-  ])('knows %s as %s', (name, humanBone) => {
-    const node = bone(name, 0, 0, new THREE.Group())
-    expect(readHumanBones(node)).toEqual([{ humanBone, node }])
+    ['VRoid', 'J_Bip_L_UpperArm', 'leftUpperArm'],
+    ['VRChat', 'Right_elbow', 'rightLowerArm'],
+    ['VRChat fingers', 'LittleFinger1_L', 'leftLittleProximal'],
+    ['Mixamo', 'mixamorigLeftUpLeg', 'leftUpperLeg'],
+    ['Mixamo, numbered prefix and Sketchfab suffix', 'mixamorig1Hips_02', 'hips'],
+    ['Ready Player Me', 'Spine1_54', 'chest'],
+    ['Unreal', 'spine_01_03', 'spine'],
+    ['Unreal fingers', 'thumb_03_r_00', 'rightThumbDistal'],
+    ['Rigify', 'upper_armL_010', 'leftUpperArm']
+  ])('knows a %s bone: %s', (_, name, humanBone) => {
+    const body = named(name)
+    expect(readHumanBones(body)).toEqual([{ humanBone, node: body.children[0] }])
+  })
+
+  it.each([
+    ['a lower leg to Mixamo', ['LeftUpLeg', 'LeftLeg'], 'LeftLeg', 'leftLowerLeg'],
+    ['an upper leg to VRChat', ['Left_leg', 'Left_knee'], 'Left_leg', 'leftUpperLeg'],
+    ['the hips to Rigify', ['spine_01', 'spine001_02', 'forearmL'], 'spine_01', 'hips']
+  ])('reads a shared name as %s', (_, names, name, humanBone) => {
+    const found = readHumanBones(named(...names)).find(({ node }) => node.name === name)
+    expect(found?.humanBone).toBe(humanBone)
   })
 
   it('leaves hair and skirt bones out', () => {
-    expect(readHumanBones(bone('J_Sec_L_SkirtBack', 0, 0, new THREE.Group()))).toEqual([])
+    expect(readHumanBones(named('J_Sec_L_SkirtBack'))).toEqual([])
   })
 })
 
 describe('conformToRig', () => {
   const { scene, hips, hand, distal } = buildSkeleton()
-  const root = conformToRig(scene, readHumanBones(scene), reference, 2)
+  bone('J_Bip_L_Foot', 0, -1, hips)
+  const root = conformToRig(scene, readHumanBones(scene), reference)
 
   it.each([
     'mixamorigHips',
@@ -60,8 +89,8 @@ describe('conformToRig', () => {
   })
 
   it('turns a bone to the reference orientation', () => {
-    const turned = hand.getWorldQuaternion(new THREE.Quaternion())
-    expect(turned.angleTo(reference.get('mixamorigLeftHand')!)).toBeCloseTo(0)
+    const world = hand.getWorldQuaternion(new THREE.Quaternion())
+    expect(world.angleTo(turned)).toBeCloseTo(0)
   })
 
   it.each([
@@ -73,12 +102,60 @@ describe('conformToRig', () => {
     position.toArray().forEach((value, axis) => expect(value).toBeCloseTo(expected[axis]))
   })
 
+  it('leaves the skin where it was when the file is not stored in its bind pose', () => {
+    const body = new THREE.Group()
+    const pelvis = bone('Hips', 0, 1, body)
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([0.5, 1, 0], 3))
+    geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute([0, 0, 0, 0], 4))
+    geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute([1, 0, 0, 0], 4))
+    const mesh = new THREE.SkinnedMesh(geometry)
+    body.add(mesh)
+    body.updateMatrixWorld(true)
+    mesh.bind(new THREE.Skeleton([pelvis]))
+    pelvis.rotation.z = Math.PI / 2
+    body.updateMatrixWorld(true)
+    const vertex = (): number[] =>
+      mesh.getVertexPosition(0, new THREE.Vector3()).applyMatrix4(mesh.matrixWorld).toArray()
+    const before = vertex()
+
+    conformToRig(body, readHumanBones(body), new Map([['mixamorigHips', rest(0, 1, turned)]]))
+
+    mesh.skeleton.update()
+    vertex().forEach((value, axis) => expect(value).toBeCloseTo(before[axis]))
+  })
+
+  it('stands a model whose origin is not at its feet on the floor', () => {
+    const body = new THREE.Group()
+    const pelvis = bone('Hips', 0, 0, body)
+    bone('LeftFoot', 0.1, -4, pelvis)
+    const conformed = conformToRig(body, readHumanBones(body), reference)
+    const hipsWorld = conformed
+      .getObjectByName('mixamorigHips')
+      ?.getWorldPosition(new THREE.Vector3())
+    expect(hipsWorld?.y).toBeCloseTo(2)
+  })
+
+  it('is as tall as the built-in character at the head, however short its legs', () => {
+    const body = new THREE.Group()
+    const pelvis = bone('Hips', 0, 1, body)
+    bone('Head', 0, 3, pelvis)
+    bone('LeftFoot', 0.1, -1, pelvis)
+    const conformed = conformToRig(
+      body,
+      readHumanBones(body),
+      new Map([...reference, ['mixamorigHead', rest(0, 6)]])
+    )
+    const head = conformed.getObjectByName('mixamorigHead')?.getWorldPosition(new THREE.Vector3())
+    expect(head?.y).toBeCloseTo(6)
+  })
+
   it('gives a two bone spine the three the rig needs', () => {
     const body = new THREE.Group()
     const pelvis = bone('Hips', 0, 1, body)
     const spine = bone('Spine', 0, 0.2, pelvis)
     bone('Chest', 0, 0.2, spine)
-    const conformed = conformToRig(body, readHumanBones(body), new Map(), 1)
+    const conformed = conformToRig(body, readHumanBones(body), new Map())
     const heights = ['Spine', 'Spine1', 'Spine2'].map(
       (name) =>
         conformed.getObjectByName(`mixamorig${name}`)?.getWorldPosition(new THREE.Vector3()).y
@@ -90,8 +167,20 @@ describe('conformToRig', () => {
     const body = new THREE.Group()
     const pelvis = bone('Hips', 0, 1, body)
     const last = bone('IndexFinger3_L', 0.1, 0, pelvis)
-    conformToRig(body, readHumanBones(body), new Map(), 1)
+    conformToRig(body, readHumanBones(body), new Map())
     expect(last.children.map(({ name }) => name)).toEqual(['mixamorigLeftHandIndex4'])
+  })
+
+  it('makes up the fingers of a hand that has none', () => {
+    const body = new THREE.Group()
+    const pelvis = bone('Hips', 0, 2, body)
+    bone('LeftHand', 1, 1, pelvis)
+    const conformed = conformToRig(body, readHumanBones(body), reference)
+    const made = conformed
+      .getObjectByName('mixamorigLeftHandIndex2')
+      ?.getWorldPosition(new THREE.Vector3())
+    expect(made?.x).toBeCloseTo(1.3)
+    expect(made?.y).toBeCloseTo(3)
   })
 })
 

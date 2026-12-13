@@ -3,12 +3,12 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
   BLANK_TEXTURE,
-  BONE_NAME_ALIASES,
+  BONE_NAME_TABLES,
   FBX_ALPHA_TEST,
   REQUIRED_HUMAN_BONES,
   VRM_BONE_NAMES
 } from './config'
-import type { VrmHumanBone } from './types'
+import type { RestBone, VrmHumanBone } from './types'
 
 /**
  * Turns one bone to face a world orientation, leaving every joint below it where it was.
@@ -29,21 +29,60 @@ const turnBone = (bone: THREE.Object3D, orientation: THREE.Quaternion): void => 
   })
 }
 
-const readSkinnedMeshes = (model: THREE.Object3D): THREE.SkinnedMesh[] =>
-  model.getObjectsByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh[]
+/**
+ * Lets bones be turned without the skin moving: a file need not be stored in its bind pose, so
+ * what each bone does to the skin now is kept, rather than the skin bound again.
+ * @param model - The model, standing where it will stand
+ * @returns The function to call once the bones are turned
+ */
+const holdSkin = (model: THREE.Object3D): (() => void) => {
+  const meshes = model.getObjectsByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh[]
+  const held = [...new Set(meshes.map((mesh) => mesh.skeleton))].map((skeleton) => ({
+    skeleton,
+    worlds: skeleton.bones.map((bone) => bone.matrixWorld.clone())
+  }))
+  return () => {
+    model.updateMatrixWorld(true)
+    held.forEach(({ skeleton, worlds }) =>
+      skeleton.bones.forEach((bone, index) => {
+        skeleton.boneInverses[index].premultiply(
+          bone.matrixWorld.clone().invert().multiply(worlds[index])
+        )
+      })
+    )
+  }
+}
 
 /**
- * Reads a skeleton's humanoid bones off their names, for files that carry no humanoid map.
+ * A bone name as the tables spell it, as it is and without the number some sites add to it.
+ * @param name - The bone's name in the file
+ * @returns Both spellings, the untouched one first
+ */
+const spellingsOf = (name: string): string[] =>
+  [name, name.replace(/_\d+$/, '')].map((spelling) =>
+    spelling
+      .toLowerCase()
+      .replace(/^mixamorig\d*/, '')
+      .replace(/[^\da-z]/g, '')
+  )
+
+/**
+ * Reads a skeleton's humanoid bones off their names, for files that carry no humanoid map, by
+ * whichever naming convention knows the most of them.
  * @param model - The loaded model
  * @returns Every bone whose name is known
  */
 export const readHumanBones = (model: THREE.Object3D): VrmHumanBone[] => {
-  const found: VrmHumanBone[] = []
-  model.traverse((node) => {
-    const humanBone = BONE_NAME_ALIASES[node.name.toLowerCase().replace(/[^\da-z]/g, '')]
-    if (humanBone && node instanceof THREE.Bone) found.push({ humanBone, node })
-  })
-  return found
+  const bones = model.getObjectsByProperty('isBone', true)
+  const readings = BONE_NAME_TABLES.map((table) =>
+    bones.flatMap((node) => {
+      const humanBone = spellingsOf(node.name)
+        .map((spelling) => table[spelling])
+        .find(Boolean)
+      return humanBone ? [{ humanBone, node }] : []
+    })
+  )
+  return readings.reduce((best, reading) => (reading.length > best.length ? reading : best))
 }
 
 /**
@@ -96,29 +135,86 @@ const fillFingertips = (names: Map<THREE.Object3D, string>): void => {
 }
 
 /**
+ * Scales the character to stand as tall at the head as the built-in one, on the same floor with
+ * its hips over the middle, wherever its own origin was. A skeleton with no head bone is
+ * measured at the hips.
+ * @param root - The group round the model, turned to face the audience
+ * @param humanBones - The model's humanoid bones
+ * @param reference - The built-in character's rest bones
+ */
+const standOnStage = (
+  root: THREE.Object3D,
+  humanBones: readonly VrmHumanBone[],
+  reference: Map<string, RestBone>
+): void => {
+  const positionOf = (humanBone: string): THREE.Vector3 | undefined =>
+    humanBones
+      .find((entry) => entry.humanBone === humanBone)
+      ?.node.getWorldPosition(new THREE.Vector3())
+  const hips = positionOf('hips')
+  if (!hips) throw new Error('The character has no hips bone')
+  const head = positionOf('head')
+  const top = (head && reference.get('mixamorigHead')) || reference.get('mixamorigHips')
+  const topY = (head && reference.has('mixamorigHead') ? head : hips).y
+  const floor = reference.get('mixamorigLeftFoot')?.position.y ?? 0
+  const foot = positionOf('leftFoot')?.y ?? 0
+  const scale = ((top?.position.y ?? topY) - floor) / (topY - foot) || 1
+  root.scale.setScalar(scale)
+  root.position.set(-hips.x * scale, floor - foot * scale, -hips.z * scale)
+}
+
+/**
+ * Gives a hand without fingers the built-in character's, unseen, for the rig to hold on to.
+ * @param root - The character, its bones already renamed and turned
+ * @param reference - The built-in character's rest bones
+ */
+const fillFingers = (root: THREE.Object3D, reference: Map<string, RestBone>): void => {
+  // Sorted, so that each joint is made after the one it hangs from.
+  const fingerNames = [...reference.keys()]
+    .filter((name) => /Hand[A-Za-z]+[1-4]$/.test(name))
+    .sort()
+  fingerNames.forEach((name) => {
+    if (root.getObjectByName(name)) return
+    const joint = Number(name.slice(-1))
+    const parentName =
+      joint === 1 ? name.replace(/(Hand)[A-Za-z]+1$/, '$1') : `${name.slice(0, -1)}${joint - 1}`
+    const parent = root.getObjectByName(parentName)
+    const from = reference.get(parentName)
+    const to = reference.get(name)
+    if (!parent || !from || !to) return
+    const finger = new THREE.Bone()
+    finger.name = name
+    parent.add(finger)
+    parent.updateWorldMatrix(true, false)
+    const goal = parent.getWorldPosition(new THREE.Vector3()).add(to.position).sub(from.position)
+    finger.position.copy(parent.worldToLocal(goal))
+    finger.updateMatrixWorld(true)
+    turnBone(finger, to.orientation)
+  })
+}
+
+/**
  * Makes a loaded skeleton answer to the bass rig: the built-in Mixamo character's bone names and
- * axes, facing the audience, as tall at the hips. The mesh is bound again afterwards, so turning
+ * axes, facing the audience, as tall. The mesh is bound again afterwards, so turning
  * the bones does not deform it.
  * @param scene - The loaded model
  * @param humanBones - Its humanoid bones
- * @param reference - The built-in character's rest orientation per bone name, in world space
- * @param hipsHeight - The built-in character's hips height in world units
+ * @param reference - The built-in character's rest bones by name
  * @returns The character, to add to the scene at the origin
  */
 export const conformToRig = (
   scene: THREE.Object3D,
   humanBones: readonly VrmHumanBone[],
-  reference: Map<string, THREE.Quaternion>,
-  hipsHeight: number
+  reference: Map<string, RestBone>
 ): THREE.Group => {
   const root = new THREE.Group()
   root.add(scene)
-  const hips = humanBones.find(({ humanBone }) => humanBone === 'hips')?.node
-  if (!hips) throw new Error('The character has no hips bone')
   root.updateMatrixWorld(true)
   if (isFacingAway(humanBones)) root.rotation.y = Math.PI
-  root.scale.setScalar(hipsHeight / hips.getWorldPosition(new THREE.Vector3()).y)
   root.updateMatrixWorld(true)
+  standOnStage(root, humanBones, reference)
+  root.updateMatrixWorld(true)
+  const releaseSkin = holdSkin(root)
 
   const names = new Map(
     humanBones.flatMap(({ humanBone, node }) =>
@@ -136,17 +232,14 @@ export const conformToRig = (
   joints.forEach((node) => {
     const name = names.get(node) as string
     node.name = name
-    const orientation = reference.get(name)
+    const orientation = reference.get(name)?.orientation
     if (!orientation) return
     turnBone(node, orientation)
     node.updateMatrixWorld(true)
   })
 
-  root.updateMatrixWorld(true)
-  readSkinnedMeshes(root).forEach((mesh) => {
-    mesh.skeleton.calculateInverses()
-    mesh.bind(mesh.skeleton, mesh.matrixWorld)
-  })
+  fillFingers(root, reference)
+  releaseSkin()
   return new THREE.Group().add(root)
 }
 
@@ -159,10 +252,15 @@ export const conformToRig = (
  */
 const toLitMaterial = (material: THREE.Material, alphaTest: number): THREE.Material => {
   const source = material as THREE.MeshBasicMaterial
-  const { map, color, transparent, side } = source
+  const { map, color, transparent, side, vertexColors } = source
+  // Some downloads paint through the glow channel alone, over a black base colour.
+  const { emissive, emissiveMap } = material as THREE.MeshStandardMaterial
   return new THREE.MeshLambertMaterial({
     map,
     color,
+    vertexColors,
+    emissive,
+    emissiveMap,
     transparent: transparent && !alphaTest,
     alphaTest: source.alphaTest || alphaTest,
     side
@@ -184,6 +282,20 @@ export const findTexture = (asked: string, picked: Map<string, string>): string 
 }
 
 const gltfLoader = new GLTFLoader()
+// three.js dropped this older material extension, and many downloads still use it for colour.
+gltfLoader.register((parser) => ({
+  name: 'KHR_materials_pbrSpecularGlossiness',
+  extendMaterialParams: async (index: number, parameters: THREE.MeshStandardMaterialParameters) => {
+    const extension = parser.json.materials[index].extensions?.KHR_materials_pbrSpecularGlossiness
+    if (!extension) return
+    if (extension.diffuseFactor) {
+      parameters.color = new THREE.Color().fromArray(extension.diffuseFactor)
+    }
+    if (extension.diffuseTexture) {
+      await parser.assignTexture(parameters, 'map', extension.diffuseTexture, THREE.SRGBColorSpace)
+    }
+  }
+}))
 /** The picked textures by file name; an FBX asks for them by the paths they had when exported. */
 const textureUrls = new Map<string, string>()
 const fbxManager = new THREE.LoadingManager()
@@ -223,15 +335,13 @@ const readFbx = (buffer: ArrayBuffer): LoadedFile => {
  * Loads a VRM, GLB or FBX from the visitor's disk as a character the bass rig can drive.
  * @param url - The model's object URL
  * @param textures - The object URL of each texture picked with it, by file name
- * @param reference - The built-in character's rest orientation per bone name, in world space
- * @param hipsHeight - The built-in character's hips height in world units
+ * @param reference - The built-in character's rest bones by name
  * @returns The character and the title its file gives it, if it does
  */
 export const loadCharacter = async (
   url: string,
   textures: Record<string, string>,
-  reference: Map<string, THREE.Quaternion>,
-  hipsHeight: number
+  reference: Map<string, RestBone>
 ): Promise<{ model: THREE.Group; title?: string }> => {
   textureUrls.clear()
   Object.entries(textures).forEach(([name, textureUrl]) => textureUrls.set(name, textureUrl))
@@ -239,12 +349,15 @@ export const loadCharacter = async (
   // Read off the file itself, as an object URL carries no extension.
   const isGltf = new TextDecoder().decode(buffer.slice(0, 4)) === 'glTF'
   const { scene, humanBones, title, alphaTest } = isGltf ? await readGltf(buffer) : readFbx(buffer)
+  if (scene.getObjectsByProperty('isBone', true).length === 0) {
+    throw new Error('This model has no skeleton, so it cannot be posed. Rig it first.')
+  }
   const found = new Set(humanBones.map(({ humanBone }) => humanBone))
   const missing = REQUIRED_HUMAN_BONES.filter((humanBone) => !found.has(humanBone))
   if (missing.length > 0) {
     throw new Error(`This model is missing the bones: ${missing.join(', ')}`)
   }
-  const model = conformToRig(scene, humanBones, reference, hipsHeight)
+  const model = conformToRig(scene, humanBones, reference)
   model.traverse((child) => {
     if (!(child instanceof THREE.Mesh)) return
     child.castShadow = true
