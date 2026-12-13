@@ -12,6 +12,7 @@ import {
   DRUM_KIT,
   FOREARM_TWIST_SHARE,
   DRUM_LEFT_ELBOW_POLE,
+  DRUM_LEFT_LEG_SPLAY,
   DRUM_RIGHT_ELBOW_POLE,
   HIPS_BONE,
   KICK_FOOT_ANGLE,
@@ -95,6 +96,12 @@ const sit = (model: THREE.Object3D): Seat => {
   // Measured and placed in world space: an imported skeleton's bones may be in other units, and
   // its hips may hang off a turned parent.
   model.updateMatrixWorld(true)
+  // The left leg sits a little further out, clear of the kick drum.
+  const leftThigh = findBone(model, 'mixamorigLeftUpLeg')
+  legs.forEach(({ bone, seated }) => bone.quaternion.copy(seated))
+  model.updateMatrixWorld(true)
+  turnFootOut(leftThigh, DRUM_LEFT_LEG_SPLAY)
+  legs.find(({ bone }) => bone === leftThigh)?.seated.copy(leftThigh.quaternion)
   const thighLength = Math.max(
     ...LEG_SIDES.map((side) =>
       findBone(model, `mixamorig${side}UpLeg`)

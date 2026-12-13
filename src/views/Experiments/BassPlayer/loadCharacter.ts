@@ -54,6 +54,113 @@ const holdSkin = (model: THREE.Object3D): (() => void) => {
 }
 
 /**
+ * The joint a rig bone of the arm or hand points at.
+ * @param name - The bone's rig name
+ * @returns The next joint's rig name, or nothing for a bone that is left as it stands
+ */
+const nextJoint = (name: string): string | undefined => {
+  if (/(Left|Right)Arm$/.test(name)) return name.replace(/Arm$/, 'ForeArm')
+  if (name.endsWith('ForeArm')) return name.replace(/ForeArm$/, 'Hand')
+  if (/(Left|Right)Hand$/.test(name)) return `${name}Middle1`
+  const joint = name.match(/Hand[A-Za-z]+([1-3])$/)?.[1]
+  return joint ? `${name.slice(0, -1)}${Number(joint) + 1}` : undefined
+}
+
+/**
+ * The turn that faces one way along and across a hand.
+ * @param along - From the wrist to the middle knuckle
+ * @param across - From one side of the knuckles to the other
+ * @returns The orientation of the two
+ */
+const facing = (along: THREE.Vector3, across: THREE.Vector3): THREE.Quaternion => {
+  const forward = along.clone().normalize()
+  const side = across.clone().addScaledVector(forward, -across.dot(forward)).normalize()
+  return new THREE.Quaternion().setFromRotationMatrix(
+    new THREE.Matrix4().makeBasis(forward, side, forward.clone().cross(side))
+  )
+}
+
+/**
+ * The turn that lays a bone of the loaded model along the built-in one's. A hand is also rolled
+ * until its knuckles line up, so the palm faces the same way.
+ * @param joint - The bone, already under its rig name
+ * @param root - The character
+ * @param reference - The built-in character's rest bones
+ * @returns The turn in world space, or nothing when either skeleton lacks the joints for it
+ */
+const turnOnto = (
+  joint: THREE.Object3D,
+  root: THREE.Object3D,
+  reference: Map<string, RestBone>
+): THREE.Quaternion | undefined => {
+  const next = nextJoint(joint.name)
+  const isHand = /(Left|Right)Hand$/.test(joint.name)
+  const spanOf = (from: string, to: string) => {
+    const [start, end] = [root.getObjectByName(from), root.getObjectByName(to)]
+    const [restStart, restEnd] = [reference.get(from), reference.get(to)]
+    if (!start || !end || !restStart || !restEnd) return undefined
+    return {
+      actual: end
+        .getWorldPosition(new THREE.Vector3())
+        .sub(start.getWorldPosition(new THREE.Vector3())),
+      wanted: restEnd.position.clone().sub(restStart.position)
+    }
+  }
+  const along = next ? spanOf(joint.name, next) : undefined
+  if (!along) return undefined
+  const across = isHand ? spanOf(`${joint.name}Pinky1`, `${joint.name}Index1`) : undefined
+  return across
+    ? facing(along.wanted, across.wanted).multiply(facing(along.actual, across.actual).invert())
+    : new THREE.Quaternion().setFromUnitVectors(along.actual.normalize(), along.wanted.normalize())
+}
+
+/**
+ * Poses the model's arms and fingers as the built-in character rests, skin and all: the rig's
+ * turns are about each bone's own axes, which only fit a limb that lies the same way.
+ * @param root - The character, its bones under their rig names
+ * @param joints - Those bones, parents before children
+ * @param reference - The built-in character's rest bones
+ */
+const poseAsReference = (
+  root: THREE.Object3D,
+  joints: readonly THREE.Object3D[],
+  reference: Map<string, RestBone>
+): void => {
+  joints.forEach((joint) => {
+    const turn = turnOnto(joint, root, reference)
+    if (!turn || !joint.parent) return
+    joint.quaternion.copy(
+      joint.parent
+        .getWorldQuaternion(new THREE.Quaternion())
+        .invert()
+        .multiply(turn.multiply(joint.getWorldQuaternion(new THREE.Quaternion())))
+    )
+    joint.updateMatrixWorld(true)
+  })
+}
+
+/**
+ * Shrinks a hand that is larger for its arm than the built-in one's: the instrument's neck and
+ * the wrist's place beside it are sized for that hand, and a larger one goes through the wood.
+ * @param root - The character, its bones under their rig names
+ * @param reference - The built-in character's rest bones
+ */
+const fitHands = (root: THREE.Object3D, reference: Map<string, RestBone>): void => {
+  ;['Left', 'Right'].forEach((side) => {
+    const names = ['ForeArm', 'Hand', 'HandMiddle1'].map((part) => `mixamorig${side}${part}`)
+    const bones = names.map((name) => root.getObjectByName(name))
+    const rests = names.map((name) => reference.get(name)?.position)
+    const [elbow, wrist, knuckle] = bones.map((node) => node?.getWorldPosition(new THREE.Vector3()))
+    const [restElbow, restWrist, restKnuckle] = rests
+    if (!elbow || !wrist || !knuckle || !restElbow || !restWrist || !restKnuckle) return
+    const wanted = restWrist.distanceTo(restKnuckle) / restElbow.distanceTo(restWrist)
+    const actual = wrist.distanceTo(knuckle) / elbow.distanceTo(wrist)
+    if (actual > wanted) bones[1]?.scale.multiplyScalar(wanted / actual)
+  })
+  root.updateMatrixWorld(true)
+}
+
+/**
  * A bone name as the tables spell it, as it is and without the number some sites add to it.
  * @param name - The bone's name in the file
  * @returns Both spellings, the untouched one first
@@ -214,8 +321,6 @@ export const conformToRig = (
   root.updateMatrixWorld(true)
   standOnStage(root, humanBones, reference)
   root.updateMatrixWorld(true)
-  const releaseSkin = holdSkin(root)
-
   const names = new Map(
     humanBones.flatMap(({ humanBone, node }) =>
       VRM_BONE_NAMES[humanBone] ? [[node, VRM_BONE_NAMES[humanBone]] as const] : []
@@ -227,12 +332,18 @@ export const conformToRig = (
   const joints: THREE.Object3D[] = []
   // Parents before children, so each turn starts from parents already turned.
   scene.traverse((node) => {
-    if (names.has(node)) joints.push(node)
-  })
-  joints.forEach((node) => {
-    const name = names.get(node) as string
+    const name = names.get(node)
+    if (!name) return
     node.name = name
-    const orientation = reference.get(name)?.orientation
+    joints.push(node)
+  })
+  root.updateMatrixWorld(true)
+  poseAsReference(root, joints, reference)
+  fitHands(root, reference)
+  // From here the bones only change their axes, and the skin stays in the pose just given.
+  const releaseSkin = holdSkin(root)
+  joints.forEach((node) => {
+    const orientation = reference.get(node.name)?.orientation
     if (!orientation) return
     turnBone(node, orientation)
     node.updateMatrixWorld(true)

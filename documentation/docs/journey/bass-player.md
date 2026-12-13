@@ -390,3 +390,11 @@ fetched only when picked.
 The drummer's seat is measured in world space for the same reason as the knee bounce: an
 imported skeleton's bones can be in centimetres and hang off turned parents, so a length read
 off a bone's local position means nothing.
+
+## Loaded arms have to rest where the built-in ones do
+
+Turning a loaded bone's axes onto the built-in orientation only works when the limb lies the
+same way. Downloads often stand with their arms down, up to ninety degrees from the built-in
+T pose, so every finger curled across the hand and through the neck. The arms and fingers are
+now posed like the built-in ones first, skin included, and only then are the axes turned. Hands
+larger for their arm than the built-in one's are shrunk, because the neck is sized for those.

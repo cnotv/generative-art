@@ -221,7 +221,7 @@ export const BASS_SPEC: StringedInstrumentSpec = {
     bodyThickness: 0.045,
     bodyBevel: 0.008,
     neckStart: 0.09,
-    nutX: 0.84,
+    nutX: 0.72,
     bridgeX: -0.12,
     neckWidth: 0.042,
     neckThickness: 0.022,
@@ -819,6 +819,8 @@ export const DRUM_LEFT_ELBOW_POLE: CoordinateTuple = [0.5, 0.4, -0.25]
 export const DRUM_RIGHT_ELBOW_POLE: CoordinateTuple = [-0.5, 0.4, -0.25]
 /** The drummer sits: thighs forward to level, shins straight down, in radians at the hip and knee. */
 export const SEATED_HIP_BEND = 1.45
+/** How far the drummer's left thigh turns outward, in radians. */
+export const DRUM_LEFT_LEG_SPLAY = 0.25
 /** Both hands close round a stick. */
 export const STICK_GRIP_POSE: HandPoseDefinition = {
   thumb: [0.6, 0.5, 0.4],

@@ -184,6 +184,67 @@ describe('conformToRig', () => {
   })
 })
 
+describe('conformToRig, a model standing with its arms down', () => {
+  const tPose = new Map(
+    (
+      [
+        ['Hips', 0, 2, 0],
+        ['LeftArm', 1, 4, 0],
+        ['LeftForeArm', 2, 4, 0],
+        ['LeftHand', 3, 4, 0],
+        ['LeftHandIndex1', 3.5, 4, 0.2],
+        ['LeftHandMiddle1', 3.5, 4, 0],
+        ['LeftHandPinky1', 3.5, 4, -0.2]
+      ] as const
+    ).map(([name, x, y, z]) => [
+      `mixamorig${name}`,
+      { position: new THREE.Vector3(x, y, z), orientation: new THREE.Quaternion() }
+    ])
+  )
+
+  /** Arm hanging straight down from the shoulder, palm toward the body, with hands twice as big. */
+  const hanging = () => {
+    const body = new THREE.Group()
+    const pelvis = bone('Hips', 0, 2, body)
+    const arm = bone('LeftArm', 1, 2, pelvis)
+    const foreArm = bone('LeftForeArm', 0, -1, arm)
+    const hand = bone('LeftHand', 0, -1, foreArm)
+    const fingers = ['Index', 'Middle', 'Pinky'].map((digit, turn) => {
+      const finger = bone(`LeftHand${digit}1`, 0, -1, hand)
+      finger.position.z = 0.4 - turn * 0.4
+      return finger
+    })
+    return { body, hand, fingers }
+  }
+
+  const { body, fingers } = hanging()
+  const conformed = conformToRig(body, readHumanBones(body), tPose)
+  const place = (name: string) =>
+    conformed.getObjectByName(`mixamorig${name}`)!.getWorldPosition(new THREE.Vector3())
+  const direction = (from: string, to: string) => place(to).sub(place(from)).normalize().toArray()
+
+  it.each([
+    ['upper arm', 'LeftArm', 'LeftForeArm', [1, 0, 0]],
+    ['forearm', 'LeftForeArm', 'LeftHand', [1, 0, 0]],
+    ['hand', 'LeftHand', 'LeftHandMiddle1', [1, 0, 0]],
+    [
+      'knuckles, turning the palm as the built-in one',
+      'LeftHandPinky1',
+      'LeftHandIndex1',
+      [0, 0, 1]
+    ]
+  ])('raises the %s to where the built-in one points', (_, from, to, expected) => {
+    direction(from, to).forEach((value, axis) => expect(value).toBeCloseTo(expected[axis]))
+  })
+
+  it('shrinks a hand too big for its arm to the built-in proportion', () => {
+    const reach = place('LeftHandMiddle1').distanceTo(place('LeftHand'))
+    const forearm = place('LeftHand').distanceTo(place('LeftForeArm'))
+    expect(reach / forearm).toBeCloseTo(0.5)
+    expect(fingers[1].name).toBe('mixamorigLeftHandMiddle1')
+  })
+})
+
 describe('findTexture', () => {
   const picked = new Map(
     ['Face.png', 'Hair_01.png', 'Tops.png', 'F00_000_EyeWhite_00.png'].map((name) => [name, name])
