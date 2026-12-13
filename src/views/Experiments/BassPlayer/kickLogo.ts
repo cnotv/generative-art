@@ -23,6 +23,7 @@ const drawLetterOnArch = (
   context.translate(CANVAS_SIZE / 2, CANVAS_SIZE / 2)
   context.rotate(angle)
   context.translate(0, -KICK_LOGO.arcRadius)
+  context.transform(1, 0, KICK_LOGO.uprightShear, 1, 0, 0)
   context.strokeText(letter, 0, 0)
   context.fillText(letter, 0, 0)
   context.restore()

@@ -290,14 +290,14 @@ export const BASS_SPEC: StringedInstrumentSpec = {
       ring: [1.2, 1.1, 0.9],
       pinky: [1.1, 1.0, 0.8]
     },
-    fretWristOffset: [-0.037, -0.125, -0.025],
-    pluckWristOffset: [0.05, 0.113, 0.063],
+    fretWristOffset: [-0.044, -0.15, -0.03],
+    pluckWristOffset: [0.06, 0.136, 0.076],
     rightElbowPole: [-0.6, 0.3, 0.45],
     usesPick: false
   },
   openStringNotes: [28, 33, 38, 43],
-  lengthToHeight: 0.4,
-  holdOffset: [-0.12, -0.135, 0.075]
+  lengthToHeight: 0.48,
+  holdOffset: [-0.12, -0.2, 0.075]
 }
 
 /**
@@ -759,7 +759,7 @@ export const DRUM_KIT: Record<
   ride: { position: [-0.4, 0.76, 0.42], radius: 0.14, tilt: 0.3, hand: 'Right', cymbal: true }
 }
 /** The kick drum: its centre, radius and depth, in character heights from the drummer's feet. */
-export const KICK_DRUM = { position: [0, 0.12, 0.58] as CoordinateTuple, radius: 0.12, depth: 0.16 }
+export const KICK_DRUM = { position: [0, 0.18, 0.58] as CoordinateTuple, radius: 0.18, depth: 0.16 }
 /** The kick pedal: its plate length, and how the beater swings, in radians, from rest to the strike. */
 export const KICK_PEDAL = {
   plateLength: 0.15,
@@ -838,11 +838,13 @@ export const KICK_LOGO = {
   text: 'The Sloppies',
   headColor: '#f1e6e0',
   ringColor: '#d6454f',
-  letterColor: '#d6454f',
+  letterColor: '#17151c',
   outlineColor: '#ffffff',
-  font: "italic 700 185px 'Snell Roundhand', 'Apple Chancery', 'Brush Script MT', cursive",
-  arcRadius: 270,
+  font: "700 215px 'Snell Roundhand', 'Apple Chancery', 'Brush Script MT', cursive",
+  arcRadius: 285,
   letterSpacing: 0.92,
+  /** Undoes the script's own slant, so each letter's stems point along the arc's radius. */
+  uprightShear: 0.5,
   textSpan: 1.9
 }
 
