@@ -646,12 +646,12 @@ export const NOD_STYLES: Record<BandMember, NodStyle> = {
     otherWeight: 0.15
   },
   drums: {
-    pitch: 0.22,
-    roll: 0.08,
-    yaw: 0.06,
-    spine: 0.1,
+    pitch: 0.14,
+    roll: 0.053,
+    yaw: 0.047,
+    spine: 0.047,
     knees: 0,
-    frequency: 1.2,
+    frequency: 0.93,
     ownWeight: 1,
     kickWeight: 1,
     otherWeight: 0.2
@@ -894,12 +894,12 @@ export const TORSO_BONES = ['mixamorigSpine', 'mixamorigSpine2']
  * seconds, and leans forward by the lean, in radians, on each stroke.
  */
 export const TORSO_MOTION = {
-  gain: 1.8,
-  limit: 0.5,
-  followSpeed: 7,
+  gain: 1.4,
+  limit: 0.38,
+  followSpeed: 4.3,
   settleSeconds: 1.1,
-  lean: 0.18,
-  roll: 0.4
+  lean: 0.107,
+  roll: 0.13
 }
 
 /** How far under an instrument the body reaches: half its width at the body, then along the neck. */
@@ -1286,14 +1286,16 @@ export const REPO_CHARACTERS = [
 export const DEFAULT_CHARACTERS = {
   guitar1: '/characters/ready-player-me-woman-purple.glb',
   bass: '/characters/cyberpunk-rocker.glb',
-  guitar2: '/characters/peter.glb',
-  drums: '/characters/daren.glb'
+  guitar2: '/characters/cyberpunk-mohawk.glb',
+  drums: '/characters/peter.glb'
 }
 
-/** The player under the song list, left to right. */
+/** The player under the song list, left to right; while a song sounds, play becomes pause. */
+export const PLAY_BUTTON = { callback: 'play', label: 'Play', icon: 'play' as const }
+export const PAUSE_BUTTON = { callback: 'play', label: 'Pause', icon: 'pause' as const }
 export const MINIPLAYER_BUTTONS = [
   { callback: 'previous', label: 'Previous song', icon: 'previous' as const },
-  { callback: 'play', label: 'Play', icon: 'play' as const },
+  PLAY_BUTTON,
   { callback: 'stop', label: 'Stop', icon: 'stop' as const },
   { callback: 'next', label: 'Next song', icon: 'next' as const }
 ]

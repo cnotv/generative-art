@@ -14,7 +14,7 @@ export type ControlOption = {
 export type ControlButton = {
   callback: string
   label: string
-  icon: 'previous' | 'play' | 'stop' | 'next'
+  icon: 'previous' | 'play' | 'pause' | 'stop' | 'next'
 }
 
 export type ControlSchema = {

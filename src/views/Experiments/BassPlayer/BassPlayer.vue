@@ -27,6 +27,7 @@ import { createStringPlayerRig } from './stringPlayerRig'
 import type { StringPlayerRig } from './stringPlayerRig'
 import { loadCharacter } from './loadCharacter'
 import { createBandCast } from './bandCast'
+import { createTransport } from './transport'
 import type { BandMember, BandSong } from './types'
 import {
   AUTOPLAY_BY_DEFAULT,
@@ -42,6 +43,8 @@ import {
   CHARACTER_SCALE,
   DEFAULT_CHARACTERS,
   MINIPLAYER_BUTTONS,
+  PAUSE_BUTTON,
+  PLAY_BUTTON,
   DEFAULT_SONG_ID,
   DRUMMER_POSITION,
   GUITAR_BODY_COLORS,
@@ -173,7 +176,11 @@ const buildSchema = (song: BandSong | undefined) => {
   ]
   return {
     song: { label: 'Song', options: playableSongs.map(({ id, label }) => ({ value: id, label })) },
-    miniplayer: { buttons: MINIPLAYER_BUTTONS },
+    miniplayer: {
+      buttons: MINIPLAYER_BUTTONS.map((button) =>
+        button === PLAY_BUTTON && isPlaying ? PAUSE_BUTTON : button
+      )
+    },
     ...Object.fromEntries(
       (song ? membersOf(song) : []).map((member, turn) => [
         `${member}Character`,
@@ -224,22 +231,16 @@ const loadPlayback = (): Promise<StrudelPlayback> => {
   return playbackLoading
 }
 
-const play = async (): Promise<void> => {
-  const song = currentSong()
-  if (!song) return
-  isLoadingSong = true
-  const strudel = await loadPlayback()
-  const result = await strudel.evaluateCode(song.code)
-  isPlaying = result.success
-  if (!result.success) isLoadingSong = false
-}
-
-const stop = async (): Promise<void> => {
-  isPlaying = false
-  isLoadingSong = false
-  activeHaps = []
-  await playback?.stopPlayback()
-}
+const transport = createTransport({
+  load: loadPlayback,
+  code: () => currentSong()?.code,
+  onChange: (state) => {
+    isPlaying = state === 'playing'
+    isLoadingSong = state === 'loading' || (state === 'playing' && isLoadingSong)
+    if (!isPlaying) activeHaps = []
+    updateViewSchema(route.name as string, buildSchema(currentSong()))
+  }
+})
 
 /**
  * A phone only lets a page start sound inside a tap. Autoplay asks for the song before any tap,
@@ -254,7 +255,7 @@ const stopWaitingForTap = (): void =>
 
 function playOnTap(): void {
   stopWaitingForTap()
-  if (!isPlaying || isLoadingSong) void play()
+  if (!isPlaying || isLoadingSong) void transport.start()
 }
 
 type Player = {
@@ -329,7 +330,7 @@ const handleConfigChange = (): void => {
   if (songId === shownSongId) return
   shownSongId = songId
   updateViewSchema(route.name as string, buildSchema(currentSong()))
-  if (isPlaying) void play()
+  void transport.changeSong()
 }
 
 /**
@@ -355,8 +356,8 @@ onMounted(async () => {
     buildSchema(currentSong()),
     handleConfigChange,
     {
-      play: () => void play(),
-      stop: () => void stop(),
+      play: () => void transport.toggle(),
+      stop: () => void transport.stop(),
       previous: () => skipSong(-1),
       next: () => skipSong(1)
     }
@@ -508,13 +509,13 @@ onMounted(async () => {
     }
   })
   // A browser that has not seen the visitor interact keeps the audio suspended until a tap.
-  if (shouldAutoplay) void play()
+  if (shouldAutoplay) void transport.start()
   store.setLightTransitionEnabled(false)
 })
 
 onUnmounted(() => {
   stopWaitingForTap()
-  void stop()
+  void transport.stop()
   store.cleanup()
   stageLamps.dispose()
   loadedCharacters.forEach(({ value }) => URL.revokeObjectURL(value))

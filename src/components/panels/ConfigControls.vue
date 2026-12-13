@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { FolderUp, Play, SkipBack, SkipForward, Square, Upload } from 'lucide-vue-next'
+import { FolderUp, Pause, Play, SkipBack, SkipForward, Square, Upload } from 'lucide-vue-next'
 import IconButton from '@/components/IconButton.vue'
 import { Slider } from '@/components/ui/slider'
 import { Input } from '@/components/ui/input'
@@ -134,7 +134,13 @@ const handleFileUpdate = (path: string, event: Event) => {
   )
 }
 
-const BUTTON_ICONS = { previous: SkipBack, play: Play, stop: Square, next: SkipForward }
+const BUTTON_ICONS = {
+  previous: SkipBack,
+  play: Play,
+  pause: Pause,
+  stop: Square,
+  next: SkipForward
+}
 
 const FILE_ICONS = { upload: Upload, folder: FolderUp }
 
