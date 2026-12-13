@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { CoordinateTuple } from '@webgamekit/animation'
 import { disposeObject } from '@webgamekit/threejs'
 import {
   DRUM_COLORS,
@@ -29,7 +30,13 @@ const HIHAT_GAP = 0.012
 /** A stand's legs leave its post this high and reach this far out along the floor. */
 const TRIPOD_HEIGHT = 0.08
 const TRIPOD_REACH = 0.1
-const PEDAL_AXLE_HEIGHT = 0.03
+const PEDAL_AXLE_HEIGHT = 0.09
+const PEDAL_BASE_THICKNESS = 0.004
+const PEDAL_POST_SIZE = 0.01
+const PEDAL_AXLE_RADIUS = 0.005
+const PEDAL_SPROCKET_RADIUS = 0.012
+const PEDAL_CHAIN_WIDTH = 0.012
+const PEDAL_CHAIN_THICKNESS = 0.003
 const PEDAL_PLATE_THICKNESS = 0.006
 const KICK_PEDAL_AXLE_GAP = 0.05
 const BEATER_RADIUS = 0.0035
@@ -238,6 +245,51 @@ const buildPiece = (
 }
 
 /**
+ * The pedal's fixed frame: a base plate on the floor, a post either side by the drum, the axle
+ * across them with its sprocket, and the block the footboard hinges on.
+ * @param heelZ - Where the footboard hinges, behind the heel
+ * @param axleZ - Where the axle runs
+ * @param material - The metal finish
+ * @returns The frame
+ */
+const buildPedalFrame = (heelZ: number, axleZ: number, material: THREE.Material): THREE.Group => {
+  const frame = new THREE.Group()
+  const halfWidth = KICK_PEDAL.plateWidth / 2 + PEDAL_POST_SIZE / 2
+  const box = (size: CoordinateTuple, position: CoordinateTuple): THREE.Mesh => {
+    const mesh = shadowed(new THREE.Mesh(new THREE.BoxGeometry(...size), material))
+    mesh.position.set(...position)
+    return mesh
+  }
+  const rod = (radius: number, length: number): THREE.Mesh => {
+    const mesh = shadowed(
+      new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 16), material)
+    )
+    mesh.rotation.z = Math.PI / 2
+    mesh.position.set(0, PEDAL_AXLE_HEIGHT, axleZ)
+    return mesh
+  }
+  frame.add(
+    box(
+      [halfWidth * 2, PEDAL_BASE_THICKNESS, axleZ - heelZ],
+      [0, PEDAL_BASE_THICKNESS / 2, (axleZ + heelZ) / 2]
+    ),
+    box(
+      [KICK_PEDAL.plateWidth, PEDAL_PLATE_THICKNESS * 2, PEDAL_POST_SIZE * 2],
+      [0, PEDAL_PLATE_THICKNESS, heelZ]
+    ),
+    ...[-halfWidth, halfWidth].map((x) =>
+      box(
+        [PEDAL_POST_SIZE, PEDAL_AXLE_HEIGHT, PEDAL_POST_SIZE * 2],
+        [x, PEDAL_AXLE_HEIGHT / 2, axleZ]
+      )
+    ),
+    rod(PEDAL_AXLE_RADIUS, halfWidth * 2 + PEDAL_POST_SIZE * 2),
+    rod(PEDAL_SPROCKET_RADIUS, PEDAL_CHAIN_WIDTH)
+  )
+  return frame
+}
+
+/**
  * The kick drum on its side facing the drummer, with a pedal in front: a footplate under the
  * right foot and a beater that swings up and onto the head.
  * @param materials - The kit's finishes
@@ -272,6 +324,7 @@ const buildKick = (
   const headZ = KICK_DRUM.position[2] - KICK_DRUM.depth / 2
   const axleZ = headZ - KICK_PEDAL_AXLE_GAP
   const beaterLength = Math.hypot(headZ - axleZ, KICK_DRUM.position[1] - PEDAL_AXLE_HEIGHT) * 1.05
+  const heelZ = foot[1] - KICK_PEDAL.heelBehindAnkle
   const plate = shadowed(
     new THREE.Mesh(
       new THREE.BoxGeometry(KICK_PEDAL.plateWidth, PEDAL_PLATE_THICKNESS, KICK_PEDAL.plateLength),
@@ -282,10 +335,12 @@ const buildKick = (
   const plateHinge = new THREE.Group()
   plateHinge.add(plate)
   // Hinged under the heel, wherever the seated foot came to rest, rising toward the drum.
-  plateHinge.position.set(
-    0,
-    PEDAL_PLATE_THICKNESS - PEDAL_AXLE_HEIGHT,
-    foot[1] - KICK_PEDAL.heelBehindAnkle - axleZ
+  plateHinge.position.set(foot[0], PEDAL_PLATE_THICKNESS, heelZ)
+  const chain = shadowed(
+    new THREE.Mesh(
+      new THREE.BoxGeometry(PEDAL_CHAIN_WIDTH, 1, PEDAL_CHAIN_THICKNESS),
+      materials.lug
+    )
   )
   const beaterArm = shadowed(
     new THREE.Mesh(
@@ -302,12 +357,25 @@ const buildKick = (
   beaterHinge.add(beaterArm, beaterBall)
   const pedal = new THREE.Group()
   pedal.position.set(foot[0], PEDAL_AXLE_HEIGHT, axleZ)
-  pedal.add(plateHinge, beaterHinge)
-  group.add(drum, pedal)
+  pedal.add(beaterHinge)
+  const frame = buildPedalFrame(heelZ, axleZ, materials.hardware)
+  frame.position.x = foot[0]
+  group.add(drum, pedal, frame, plateHinge, chain)
+  // The chain runs from the footboard's toe up over the back of the sprocket.
+  const chainTop = new THREE.Vector3(foot[0], PEDAL_AXLE_HEIGHT, axleZ - PEDAL_SPROCKET_RADIUS)
+  const chainBottom = new THREE.Vector3()
+  const chainSpan = new THREE.Vector3()
+  const up = new THREE.Vector3(0, 1, 0)
   const press = (depth: number): void => {
     plateHinge.rotation.x = -KICK_PEDAL.plateTravel * (1 - depth)
     beaterHinge.rotation.x =
       KICK_PEDAL.beaterRest + (KICK_PEDAL.beaterStrike - KICK_PEDAL.beaterRest) * depth
+    chainBottom.set(0, 0, KICK_PEDAL.plateLength).applyEuler(plateHinge.rotation)
+    chainBottom.add(plateHinge.position)
+    chainSpan.subVectors(chainTop, chainBottom)
+    chain.position.copy(chainBottom).addScaledVector(chainSpan, 0.5)
+    chain.scale.y = chainSpan.length()
+    chain.quaternion.setFromUnitVectors(up, chainSpan.normalize())
   }
   press(0)
   return { group, press }

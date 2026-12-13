@@ -772,7 +772,7 @@ export const KICK_PEDAL = {
   plateLength: 0.17,
   heelBehindAnkle: 0.035,
   plateWidth: 0.05,
-  beaterRest: -0.35,
+  beaterRest: -0.55,
   beaterStrike: 0.45,
   plateTravel: 0.18
 }
