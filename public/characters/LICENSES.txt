@@ -1,0 +1,39 @@
+These models are not covered by the repository's own licence. Each keeps its author's.
+Changes: textures resized, and normal, roughness, occlusion maps, animations and unused
+mesh attributes removed. The CC BY-NC-SA models may not be used commercially, and copies of
+them keep that licence.
+
+daren.glb
+  "Daren - LOD Man character" by Egunoff (https://sketchfab.com/egunoff)
+  Licence: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Source: https://sketchfab.com/3d-models/daren-lod-man-character-682af9b4e83b4bcbba145b2596ba2abe
+
+peter.glb
+  "Peter - LOD Man character" by Egunoff (https://sketchfab.com/egunoff)
+  Licence: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Source: https://sketchfab.com/3d-models/peter-lod-man-character-9e0ac71481c64583be270f1c444686ee
+
+animated-man.glb
+  "Free Animated Male Character in Blender" by gbarzu (https://sketchfab.com/gbarzu)
+  Licence: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+  Source: https://sketchfab.com/3d-models/free-animated-male-character-in-blender-c1ab1ccbd3d74291a70e7c54787cce96
+
+ready-player-me-woman-purple.glb
+  "Ready Player Me female character" by Ready Player Me (https://sketchfab.com/readyplayerme)
+  Licence: CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
+  Source: https://sketchfab.com/3d-models/ready-player-me-female-character-c6dae45c122e4b3f9e1ad91ffa7c8a1f
+
+ready-player-me-woman-black.glb
+  "Ready Player Me female character" by Ready Player Me (https://sketchfab.com/readyplayerme)
+  Licence: CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
+  Source: https://sketchfab.com/3d-models/ready-player-me-female-character-f2791ae3c40c4920a158f96c7dc46f53
+
+cyberpunk-rocker.glb
+  "Readyplayerme Cyberpunk" by Ready Player Me (https://sketchfab.com/readyplayerme)
+  Licence: CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
+  Source: https://sketchfab.com/3d-models/readyplayerme-cyberpunk-5d0fcf3893ea4d599cc54f2703d9efa1
+
+cyberpunk-mohawk.glb
+  "Readyplayerme Cyberpunk" by Ready Player Me (https://sketchfab.com/readyplayerme)
+  Licence: CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
+  Source: https://sketchfab.com/3d-models/readyplayerme-cyberpunk-5881c7e4431d44058325b4be4d8d30dc

@@ -836,3 +836,20 @@ export const REQUIRED_HUMAN_BONES = [
   'rightLowerLeg',
   'rightFoot'
 ]
+
+/** The characters shipped with the view, each labelled with the credit its licence asks for. */
+export const REPO_CHARACTERS = [
+  { value: '/characters/daren.glb', label: 'Daren (Egunoff, CC BY)' },
+  { value: '/characters/peter.glb', label: 'Peter (Egunoff, CC BY)' },
+  { value: '/characters/animated-man.glb', label: 'Animated man (gbarzu, CC BY)' },
+  {
+    value: '/characters/ready-player-me-woman-purple.glb',
+    label: 'Purple hair (Ready Player Me, CC BY-NC-SA)'
+  },
+  {
+    value: '/characters/ready-player-me-woman-black.glb',
+    label: 'Black hair (Ready Player Me, CC BY-NC-SA)'
+  },
+  { value: '/characters/cyberpunk-rocker.glb', label: 'Rocker (Ready Player Me, CC BY-NC-SA)' },
+  { value: '/characters/cyberpunk-mohawk.glb', label: 'Mohawk (Ready Player Me, CC BY-NC-SA)' }
+]

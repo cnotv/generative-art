@@ -308,3 +308,11 @@ without its number. Two conventions can give one name to different bones (a left
 upper one in VRChat exports and the lower one in Mixamo), so there is one table per convention
 and the one that knows most bones wins. A hand without fingers gets the built-in character's,
 unseen. A model with no skeleton at all is refused: there is nothing to pose.
+
+## Characters in the repository
+
+Only models whose licence allows passing them on are committed, under `public/characters/`,
+with their credits beside them and in the dropdown. A downloaded model being free to use does
+not make it free to share: a marketplace's standard licence usually forbids it. The copies are
+shrunk (the stage draws colour and glow only, so the other maps were dead weight), and each is
+fetched only when picked.

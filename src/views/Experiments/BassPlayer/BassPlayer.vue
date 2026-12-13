@@ -31,6 +31,7 @@ import {
   CHARACTER_MODEL_PATH,
   CHARACTER_SCALE,
   DEFAULT_SONG_ID,
+  REPO_CHARACTERS,
   SETUP_CONFIG,
   SONG_QUERY,
   STAGE_FADE,
@@ -167,22 +168,33 @@ const readSchema = () => ({
   stop: { label: 'Stop', callback: 'stop' },
   character: {
     label: 'Character',
-    component: 'ButtonSelector',
-    options: [{ value: BUILT_IN_CHARACTER, label: 'Built-in' }, ...loadedCharacters],
+    options: [
+      { value: BUILT_IN_CHARACTER, label: 'Built-in' },
+      ...REPO_CHARACTERS,
+      ...loadedCharacters
+    ],
     sectionStart: true
   },
   characterFile: { label: 'Load VRM, GLB or FBX', file: CHARACTER_FILE_TYPE },
   characterFolder: { label: 'Load FBX folder', file: '', folder: true }
 })
 
-const showCharacter = (): void =>
+/** The character on stage: the chosen one, once it has loaded. */
+let shownCharacter = BUILT_IN_CHARACTER
+/** Characters on their way, so a second pick of one waits for the first. */
+const arriving = new Map<string, Promise<void>>()
+
+const showCharacter = (): void => {
+  const { character } = reactiveConfig.value
+  if (players.has(character)) shownCharacter = character
   players.forEach(({ model }, id) => {
-    model.visible = id === reactiveConfig.value.character
+    model.visible = id === shownCharacter
   })
+}
 
 /**
- * Brings a picked file on stage and hands the Character control over to it.
- * @param url - The model's object URL
+ * Brings a chosen character on stage, loading it the first time, while the one before plays on.
+ * @param url - The model's address, or a picked file's object URL
  * @param textures - The object URL of each texture picked with it, by file name
  */
 const showPickedCharacter = async (
@@ -190,21 +202,29 @@ const showPickedCharacter = async (
   textures: Record<string, string> = {}
 ): Promise<void> => {
   if (!addCharacter) return
-  if (!players.has(url)) await addCharacter(url, textures)
   reactiveConfig.value.character = url
+  if (!players.has(url)) {
+    const arrival = arriving.get(url) ?? addCharacter(url, textures)
+    arriving.set(url, arrival)
+    await arrival.finally(() => arriving.delete(url))
+  }
   showCharacter()
 }
 
 const pickCharacter = (url: string, textures: Record<string, string> = {}): void => {
   void showPickedCharacter(url, textures).catch((error: unknown) => {
+    reactiveConfig.value.character = shownCharacter
     window.alert(error instanceof Error ? error.message : 'The character could not be loaded')
   })
 }
 
 /** A new song takes over at once when one is already playing, and the link keeps the choice. */
 const handleConfigChange = (): void => {
-  const { song, characterFile, characterFolder } = reactiveConfig.value
+  const { song, character, characterFile, characterFolder } = reactiveConfig.value
   showCharacter()
+  if (REPO_CHARACTERS.some(({ value }) => value === character) && !players.has(character)) {
+    pickCharacter(character)
+  }
   // An FBX folder may hold the same character as a VRM too: the FBX is what the folder is for.
   const folderNames = Object.keys(characterFolder)
   const folderModel =
@@ -272,6 +292,7 @@ onMounted(async () => {
         const { model, title = `Character ${loadedCharacters.length + 1}` } = loaded
         scene.add(model)
         addPlayer(url, model)
+        if (REPO_CHARACTERS.some(({ value }) => value === url)) return
         loadedCharacters.push({ value: url, label: title })
         updateViewSchema(route.name as string, readSchema())
       }
@@ -294,7 +315,7 @@ onMounted(async () => {
           const delta = getDelta()
           stageLamps.update(delta)
           players
-            .get(reactiveConfig.value.character)
+            .get(shownCharacter)
             ?.rig.update(notes, accent, delta, isLoadingSong, Boolean(song?.isSlap))
         }
       })
