@@ -242,25 +242,26 @@ const buildStrings = (
  * A chrome bridge: a plate screwed to the body, a saddle under each string at the end of the
  * scale, and the raised tail the strings are anchored through.
  * @param layout - The instrument's sizes
+ * @param deckZ - The face the plate is screwed to: the pickguard's where there is one
  * @param chrome - The bridge's finish
  * @returns The plate, the saddles and the tail
  */
-const buildBridge = (layout: Layout, chrome: THREE.Material): THREE.Mesh[] => {
+const buildBridge = (layout: Layout, deckZ: number, chrome: THREE.Material): THREE.Mesh[] => {
   const { stringCount, stringRadius, stringSpacing, neckWidth, bridgeX, frontZ, stringY, stringZ } =
     layout
   const anchorZ = frontZ + ANCHOR_HEIGHT
   const width = neckWidth * BRIDGE_WIDTH_TO_NECK
-  const saddleHeight = stringZ - stringRadius - frontZ - PLATE_THICKNESS
+  const saddleHeight = stringZ - stringRadius - deckZ - PLATE_THICKNESS
   return [
     boxAt(
       [BRIDGE_LENGTH, width, PLATE_THICKNESS],
-      [bridgeX - BRIDGE_LENGTH / 2 + SADDLE_LENGTH, 0, frontZ + PLATE_THICKNESS / 2],
+      [bridgeX - BRIDGE_LENGTH / 2 + SADDLE_LENGTH, 0, deckZ + PLATE_THICKNESS / 2],
       chrome
     ),
     ...Array.from({ length: stringCount }, (_, stringIndex) =>
       boxAt(
         [SADDLE_LENGTH, stringSpacing * SADDLE_WIDTH_TO_SPACING, saddleHeight],
-        [bridgeX, stringY(stringIndex), frontZ + PLATE_THICKNESS + saddleHeight / 2],
+        [bridgeX, stringY(stringIndex), deckZ + PLATE_THICKNESS + saddleHeight / 2],
         chrome
       )
     ),
@@ -435,6 +436,8 @@ export const buildStringedInstrument = (
       : [neckPickupX, bridgePickupX]
 
   const strings = buildStrings(layout, spec)
+  // Hardware sits on the pickguard: two faces in one plane flicker through each other.
+  const deckZ = frontZ + (spec.pickguardOutline ? PICKGUARD_THICKNESS : 0)
   const nutHeight = stringZ - layout.stringRadius - frontZ
   group.add(
     slabFromOutline(
@@ -478,8 +481,8 @@ export const buildStringedInstrument = (
       [nutX, 0, frontZ + nutHeight / 2],
       matte(INSTRUMENT_COLORS.inlay)
     ),
-    ...buildBridge(layout, chrome),
-    buildControlPlate(spec, frontZ, chrome),
+    ...buildBridge(layout, deckZ, chrome),
+    buildControlPlate(spec, deckZ, chrome),
     buildFrets(layout, chrome),
     buildInlays(layout, spec.inlayFrets),
     ...buildTuners(layout, spec, chrome),
