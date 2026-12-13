@@ -843,6 +843,11 @@ export const GUITAR_FRET_FINGER_SPEED = 12
 export const STRUM_HOVER_LIFT = 0.025
 /** How far past the outer strings of a chord a strum swings on each side, in the instrument's unit. */
 export const STRUM_OVERSHOOT = 0.045
+/** A single note is picked on its own string: a quick, small stroke, in the instrument's unit. */
+export const PICK_STROKE_SECONDS = 0.1
+export const PICK_STROKE_MIN_SECONDS = 0.12
+export const PICK_STROKE_REACH = 0.006
+export const PICK_STROKE_LIFT = 0.005
 
 /** The band's name, arched across the kick drum's front head in black script. */
 export const KICK_LOGO = {

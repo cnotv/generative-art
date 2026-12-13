@@ -27,6 +27,10 @@ import {
   PLUCK_CURL_DIRECTION,
   PICK_COLOR,
   PICK_SIZE,
+  PICK_STROKE_LIFT,
+  PICK_STROKE_MIN_SECONDS,
+  PICK_STROKE_REACH,
+  PICK_STROKE_SECONDS,
   PLUCK_STROKE_FRACTION,
   RIGHT_ELBOW_POLE,
   STRUM_FOLLOW_SPEED,
@@ -492,7 +496,7 @@ const hoverAfterStroke = (stroke: number): number =>
 
 /**
  * Writes where a strum starts and ends: across the lowest to the highest string the chord uses,
- * swinging past them on both sides.
+ * swinging past them on both sides, or a short stroke on the one string of a single note.
  * @param instrument - The instrument
  * @param positions - Every sounding note's string and fret
  * @param fallbackString - The string to strum when nothing sounds
@@ -511,8 +515,9 @@ const writeStrumEnds = (
   const highest = strings.length > 0 ? Math.max(...strings) : fallbackString
   instrument.pluckPoint(lowest, start)
   instrument.pluckPoint(highest, end)
-  start.y += STRUM_OVERSHOOT
-  end.y -= STRUM_OVERSHOOT
+  const reach = positions.length > 1 ? STRUM_OVERSHOOT : PICK_STROKE_REACH
+  start.y += reach
+  end.y -= reach
 }
 
 const pluckSweep = (progress: number): number =>
@@ -648,16 +653,17 @@ export const createStringPlayerRig = (
    * @param delta - Seconds since the last frame
    */
   const playStrum = (isOnset: boolean, delta: number): void => {
+    const isChord = fingering.positions.length > 1
     strokeSeconds += delta
-    if (isOnset && strokeSeconds >= STRUM_MIN_SECONDS) {
+    if (isOnset && strokeSeconds >= (isChord ? STRUM_MIN_SECONDS : PICK_STROKE_MIN_SECONDS)) {
       isDownStroke = !isDownStroke
       strokeSeconds = 0
     }
     writeStrumEnds(instrument, fingering.positions, pluckedString, strumStart, strumEnd)
-    const stroke = strokeProgress(strokeSeconds / STRUM_SECONDS)
+    const stroke = strokeProgress(strokeSeconds / (isChord ? STRUM_SECONDS : PICK_STROKE_SECONDS))
     const [from, to] = isDownStroke ? [strumStart, strumEnd] : [strumEnd, strumStart]
     strumGoal.lerpVectors(from, to, stroke)
-    strumGoal.z += STRUM_HOVER_LIFT * hoverAfterStroke(stroke)
+    strumGoal.z += (isChord ? STRUM_HOVER_LIFT : PICK_STROKE_LIFT) * hoverAfterStroke(stroke)
     strumTargets[0].point.lerp(strumGoal, 1 - Math.exp(-STRUM_FOLLOW_SPEED * delta))
     strumTargets[1].point.copy(strumTargets[0].point).add(thumbOverPick)
     pluckHand.place(strumTargets[0], strumTargets)
