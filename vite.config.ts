@@ -4,6 +4,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import wasm from 'vite-plugin-wasm'
 import basicSsl from '@vitejs/plugin-basic-ssl'
+import { sentryVitePlugin } from '@sentry/vite-plugin'
 
 const packages = [
   'animation',
@@ -49,10 +50,31 @@ const packageAliases = Object.fromEntries(
 // rather than always, since the self-signed certificate costs a browser warning on every start.
 const useHttps = process.env.VITE_HTTPS === '1'
 
+// Maps are uploaded and then removed from dist, so the served site never exposes them.
+// Without all three values the build still works: nothing is uploaded and a warning says why.
+const { SENTRY_AUTH_TOKEN, SENTRY_ORG, SENTRY_PROJECT, VITE_SENTRY_RELEASE } = process.env
+const canUploadSourceMaps = Boolean(SENTRY_AUTH_TOKEN && SENTRY_ORG && SENTRY_PROJECT)
+if (!canUploadSourceMaps) {
+  console.warn(
+    'SENTRY_AUTH_TOKEN, SENTRY_ORG or SENTRY_PROJECT is not set: source maps are not uploaded to Sentry'
+  )
+}
+const sentryUploadPlugins = canUploadSourceMaps
+  ? [
+      sentryVitePlugin({
+        authToken: SENTRY_AUTH_TOKEN,
+        org: SENTRY_ORG,
+        project: SENTRY_PROJECT,
+        release: { name: VITE_SENTRY_RELEASE },
+        sourcemaps: { filesToDeleteAfterUpload: ['./dist/**/*.map'] }
+      })
+    ]
+  : []
+
 // https://vitejs.dev/config/
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || '/',
-  plugins: [vue(), wasm(), ...(useHttps ? [basicSsl()] : [])],
+  plugins: [vue(), wasm(), ...(useHttps ? [basicSsl()] : []), ...sentryUploadPlugins],
   resolve: {
     alias: [
       { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
@@ -77,7 +99,7 @@ export default defineConfig({
   },
   build: {
     target: 'esnext',
-    sourcemap: false,
+    sourcemap: true,
     rollupOptions: {
       treeshake: false,
       input: {

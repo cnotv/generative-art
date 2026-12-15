@@ -9,7 +9,7 @@ are configured by two values that Vite inlines into the bundle at build time, so
 reach the build, not the running container.
 
 :::note Source files
-`src/main.ts`, `src/utils/umami.ts`, `Dockerfile`, `.github/workflows/deploy.yml`
+`src/main.ts`, `src/utils/umami.ts`, `vite.config.ts`, `Dockerfile`, `.github/workflows/deploy.yml`
 :::
 
 ## The two values
@@ -21,6 +21,24 @@ reach the build, not the running container.
 
 Store both as repository secrets under exactly these names; `deploy.yml` passes them to the
 Docker build as build arguments.
+
+## Source maps
+
+Errors from the minified bundle are unreadable in Sentry without source maps. The build
+creates them, `@sentry/vite-plugin` uploads them, and they are deleted from `dist` straight
+after, so the Caddy image ships no `.map` file. Sentry matches maps to errors by debug id, and
+the release name is the git sha, set on both the plugin and `Sentry.init`.
+
+Three more repository secrets drive it, and `deploy.yml` hands them to the Docker build:
+
+| Secret              | Where it comes from                                            | How it reaches the build |
+| ------------------- | -------------------------------------------------------------- | ------------------------ |
+| `SENTRY_AUTH_TOKEN` | Sentry, Settings, Auth Tokens, with the project:releases scope | Docker build secret      |
+| `SENTRY_ORG`        | The organization slug in the Sentry URL                        | Build argument           |
+| `SENTRY_PROJECT`    | The project slug in the Sentry URL                             | Build argument           |
+
+They are build secrets rather than arguments, so none lands in an image layer. A
+build missing any of them, such as a local run or a pull request, uploads nothing and prints a warning.
 
 ## Which site reports what
 
