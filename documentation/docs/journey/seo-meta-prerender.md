@@ -56,7 +56,7 @@ dist/
   ...
 ```
 
-Netlify serves `{path}/index.html` for `/{path}` with or without the trailing slash. Production on cnotv.xyz runs `vite preview` in Docker, which does not: for `/{path}` it only looks for `{path}.html` and otherwise falls back to the root `index.html`, so every shared link (they never end in `/`) got the default tags. Writing the sibling `{path}.html` covers both servers. Client-side navigation still uses the main bundle — only the initial HTML differs.
+Netlify serves `{path}/index.html` for `/{path}` with or without the trailing slash. Production used to run `vite preview` in Docker, which does not (it is now Caddy, which tries both): for `/{path}` it only looks for `{path}.html` and otherwise falls back to the root `index.html`, so every shared link (they never end in `/`) got the default tags. Writing the sibling `{path}.html` covers both servers. Client-side navigation still uses the main bundle — only the initial HTML differs.
 
 **Image resolution order:**
 

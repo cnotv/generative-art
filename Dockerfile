@@ -1,5 +1,5 @@
 ARG NODE_VERSION=20.18.1
-FROM node:${NODE_VERSION}-alpine AS base
+FROM node:${NODE_VERSION}-alpine AS build
 
 WORKDIR /usr/src/app
 
@@ -11,4 +11,9 @@ ARG VITE_SENTRY_DSN
 
 RUN npm install -g pnpm@9 && pnpm install && pnpm build
 
-CMD ["pnpm", "run", "host"]
+FROM caddy:2-alpine
+
+COPY --from=build /usr/src/app/dist /srv
+COPY Caddyfile /etc/caddy/Caddyfile
+
+EXPOSE 3000
