@@ -118,6 +118,7 @@ export const createFretHandShape = (bass: StringedInstrument): FretHandShape => 
       if (press) {
         bass.fretPoint(press, goal)
         goal.setZ(goal.z + pressLift + motion.hammerLift)
+        goal.y += motion.hammerLift - pressLift
         goal.setY(goal.y + vibrato)
       } else {
         const fret = Math.max(1, heldNote.fret + slot - leadSlot)
@@ -139,7 +140,8 @@ export const createFretHandShape = (bass: StringedInstrument): FretHandShape => 
     lead.point.lerp(goals[leadSlot], handEase)
     bass.knucklePoint(hand.knuckle, heldNote.stringIndex, knuckleGoal)
     knuckleGoal.setZ(knuckleGoal.z + FRET_KNUCKLE_HEIGHT)
-    knuckleGoal.setY(knuckleGoal.y + vibrato)
+    // The whole hand comes off the neck with its finger, so the fretting shows from the floor.
+    knuckleGoal.setY(knuckleGoal.y + vibrato + motion.hammerLift - pressLift)
     knuckle.lerp(knuckleGoal, handEase)
   }
 

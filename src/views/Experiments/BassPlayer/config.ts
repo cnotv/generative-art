@@ -541,7 +541,7 @@ export const THUMB_BEHIND_NECK = 0.008
  */
 export const FRET_REST_LIFT = 0.002
 /** How far resting fingers curl away from the string while another one presses, index first. */
-export const FRET_IDLE_LIFT = 0.012
+export const FRET_IDLE_LIFT = 0.035
 export const FRET_IDLE_WEIGHTS = [0.6, 0.8, 1, 1.3]
 /** The gap kept between resting fingers that have run out of frets at the nut. */
 export const FRET_NUT_STEP = 0.02
@@ -550,15 +550,22 @@ export const FRET_NUT_STEP = 0.02
  * for a closed hand to 1 for full one finger per fret.
  */
 export const FRET_FINGER_SPREAD = 0.28
-export const FRET_PRESS_LIFT = 0.02
-export const FRET_PRESS_IN_FRACTION = 0.25
+export const FRET_PRESS_LIFT = 0.065
+export const FRET_PRESS_IN_FRACTION = 0.4
 export const FRET_RELEASE_FRACTION = 0.15
 /** How quickly each fretting fingertip moves to its new spot, per second. */
 export const FRET_FINGER_SPEED = 30
 /** How far the idle plucking fingertip hovers over its string, in the bass's unit. */
-export const PLUCK_HOVER_LIFT = 0.012
+export const PLUCK_HOVER_LIFT = 0.03
 /** How far the plucking fingertip sweeps across its string, either side, in the bass's unit. */
-export const PLUCK_DEPTH = 0.012
+export const PLUCK_DEPTH = 0.025
+/**
+ * After a stroke the plucking hand comes off the strings and back over this long, this far out and
+ * turned this much, in radians: the finger alone is too small to see from the floor.
+ */
+export const PLUCK_BOUNCE_SECONDS = 0.22
+export const PLUCK_BOUNCE_LIFT = 0.09
+export const PLUCK_BOUNCE_ROLL = 0.8
 /** How much of a note the pluck stroke takes before the finger rests on the next string. */
 export const PLUCK_STROKE_FRACTION = 0.35
 /**
@@ -579,13 +586,13 @@ export const VIBRATO_DELAY_SECONDS = 0.15
 export const VIBRATO_WIDTH = 0.008
 /** Strings below this index are slapped with the thumb, the rest popped with the index. */
 export const SLAP_THUMB_STRINGS = 2
-export const SLAP_LIFT = 0.035
+export const SLAP_LIFT = 0.12
 export const SLAP_REBOUND_SECONDS = 0.12
-export const POP_LIFT = 0.03
+export const POP_LIFT = 0.11
 export const POP_SECONDS = 0.18
 /** How far the forearm turns the hand away after the thumb strikes, and into a pop, in radians. */
-export const SLAP_ROLL = 0.9
-export const POP_ROLL = 0.7
+export const SLAP_ROLL = 1.4
+export const POP_ROLL = 1.1
 /** A slap lands nearer the neck than a fingerstyle pluck, this far toward the nut. */
 export const SLAP_TOWARD_NECK = 0.05
 /** How quickly the fretting hand slides to a new fret, per second. */
@@ -596,10 +603,10 @@ export const LEGATO_SECONDS = 0.55
 export const LEGATO_MAX_FRETS = 4
 /** A hammering finger winds up and lands in this long, this high off its string. */
 export const HAMMER_SECONDS = 0.14
-export const HAMMER_LIFT = 0.04
+export const HAMMER_LIFT = 0.11
 /** A pulled off finger flicks across its string and lifts over this long, this far. */
 export const PULL_SECONDS = 0.18
-export const PULL_FLICK = 0.02
+export const PULL_FLICK = 0.05
 /** How quickly a sliding hand travels its string, per second: slow enough to be seen. */
 export const FRET_SLIDE_SPEED = 8
 

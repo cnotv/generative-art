@@ -2,9 +2,11 @@ import {
   FRET_PRESS_IN_FRACTION,
   FRET_RELEASE_FRACTION,
   PLUCK_ALTERNATE_SECONDS,
+  PLUCK_BOUNCE_SECONDS,
   PLUCK_FINGERS
 } from './config'
-import type { LegatoState } from './types'
+import { strikeArc } from './legato'
+import type { LegatoState, SoundingNote } from './types'
 
 const smoothstep = (value: number): number => {
   const clamped = Math.min(1, Math.max(0, value))
@@ -49,3 +51,18 @@ export const fretPressLift = (progress: number): number =>
     1 - smoothstep(progress / FRET_PRESS_IN_FRACTION),
     smoothstep((progress - (1 - FRET_RELEASE_FRACTION)) / FRET_RELEASE_FRACTION)
   )
+
+/**
+ * How far the plucking hand has come off the strings after a stroke. A linked note is not plucked,
+ * so the hand stays.
+ * @param legato - How the note was started
+ * @param note - The note sounding, if any
+ * @param seconds - Time since it started
+ * @returns From 0 on the strings to 1 furthest off
+ */
+export const pluckBounce = (
+  legato: LegatoState,
+  note: SoundingNote | undefined,
+  seconds: number
+): number =>
+  note && legato.articulation === 'pluck' ? strikeArc(seconds, PLUCK_BOUNCE_SECONDS) : 0

@@ -19,6 +19,8 @@ import {
   INSTRUMENT_NECK_YAW,
   LEFT_ELBOW_POLE,
   LEFT_HAND_BONE,
+  PLUCK_BOUNCE_LIFT,
+  PLUCK_BOUNCE_ROLL,
   PLUCK_DEPTH,
   PLUCK_FINGERS,
   PLUCK_FINGER_LANES,
@@ -51,7 +53,7 @@ import { createSpreadFretShape } from './spreadFretShape'
 import { createHandAimer, parallelTip, squareFingerBend } from './handAim'
 import { createLegBounce } from './legBounce'
 import { nextLegato } from './legato'
-import { nextPluckSlot } from './plucking'
+import { nextPluckSlot, pluckBounce } from './plucking'
 import { isDamping, isLongNote, slapLift, slapRoll, slapStroke, vibratoOffset } from './technique'
 import { liftClearOfBody, readTorsoPoints } from './instrumentClearance'
 import { buildStrap } from './strap'
@@ -110,6 +112,8 @@ const findFinger = (model: THREE.Object3D, side: HandSide, finger: HandDigit): F
 }
 
 const Z_AXIS = new THREE.Vector3(0, 0, 1)
+/** Up as well as out: from the front, only motion across the strings shows. */
+const OFF_STRINGS = new THREE.Vector3(0, 1, 1)
 
 /**
  * A triangle with rounded corners: each corner is cut short along its two edges and joined by a
@@ -650,6 +654,7 @@ export const createStringPlayerRig = (
    */
   const playPluck = (note: SoundingNote | undefined): void => {
     const isDamped = isDamping(note, wasLongNote)
+    const bounce = pluckBounce(legato, note, secondsSinceOnset)
     pluckTargets.forEach((target, slot) => {
       instrument.pluckPoint(pluckedString, target.point)
       target.point.x += PLUCK_FINGER_LANES[slot] ?? 0
@@ -657,11 +662,12 @@ export const createStringPlayerRig = (
         // A linked note is not plucked: the finger stays where the last stroke left it.
         const sweep = note && legato.articulation === 'pluck' ? pluckSweep(note.progress) : 1
         target.point.y += PLUCK_DEPTH * (isDamped ? 0 : sweep)
+        target.point.addScaledVector(OFF_STRINGS, PLUCK_BOUNCE_LIFT * bounce)
         return
       }
       target.point.z += isDamped ? 0 : PLUCK_HOVER_LIFT
     })
-    pluckHand.place(pluckTargets[pluckingSlot], pluckTargets)
+    pluckHand.place(pluckTargets[pluckingSlot], pluckTargets, PLUCK_BOUNCE_ROLL * bounce)
   }
 
   /**
@@ -674,7 +680,7 @@ export const createStringPlayerRig = (
     const striker = stroke === 'thumb' ? slapThumb : pluckTargets[0]
     instrument.pluckPoint(pluckedString, striker.point)
     striker.point.x += SLAP_TOWARD_NECK
-    striker.point.z += isDamped ? 0 : slapLift(stroke, secondsSinceOnset)
+    striker.point.addScaledVector(OFF_STRINGS, isDamped ? 0 : slapLift(stroke, secondsSinceOnset))
     pluckHand.place(striker, [striker], isDamped ? 0 : slapRoll(stroke, secondsSinceOnset))
   }
 
