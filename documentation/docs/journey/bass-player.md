@@ -510,3 +510,11 @@ another size:
 Numbers that settle an argument between eyes and code: the distance from where the wrist was asked
 to be to where it landed, the gap between two fingertips, the distance from a stick tip to its
 drum, and whether a limb is fully straight. A still picture can hide all four.
+
+## Notes linked without a pluck
+
+The songs mark no articulation, so hammer-on, pull-off and slide are read off the fingering: a
+quick note on the same string is slid to when the same finger takes it, hammered on when another
+finger lands higher and pulled off when it lands lower. The plucking hand rests through it, and two
+linked notes never follow each other, or a fast riff would leave that hand idle. Only the gesture
+changes; the audio still attacks every note.

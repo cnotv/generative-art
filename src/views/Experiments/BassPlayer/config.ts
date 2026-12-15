@@ -590,6 +590,18 @@ export const POP_ROLL = 0.7
 export const SLAP_TOWARD_NECK = 0.05
 /** How quickly the fretting hand slides to a new fret, per second. */
 export const FRET_HAND_SPEED = 14
+/** A note this soon after the last, in seconds, may be linked to it without plucking. */
+export const LEGATO_SECONDS = 0.35
+/** The furthest two linked notes can be apart, in frets. */
+export const LEGATO_MAX_FRETS = 4
+/** A hammering finger winds up and lands in this long, this high off its string. */
+export const HAMMER_SECONDS = 0.14
+export const HAMMER_LIFT = 0.04
+/** A pulled off finger flicks across its string and lifts over this long, this far. */
+export const PULL_SECONDS = 0.18
+export const PULL_FLICK = 0.02
+/** How quickly a sliding hand travels its string, per second: slow enough to be seen. */
+export const FRET_SLIDE_SPEED = 8
 
 /** Elbow hints, in character heights from the character's own position. */
 export const LEFT_ELBOW_POLE: CoordinateTuple = [0.35, 0.55, -0.25]

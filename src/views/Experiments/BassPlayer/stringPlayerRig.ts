@@ -50,7 +50,8 @@ import { createFretHandShape, reachableKnuckle } from './fretHandShape'
 import { createSpreadFretShape } from './spreadFretShape'
 import { createHandAimer, parallelTip, squareFingerBend } from './handAim'
 import { createLegBounce } from './legBounce'
-import { choosePluckSlot } from './plucking'
+import { nextLegato } from './legato'
+import { nextPluckSlot } from './plucking'
 import { isDamping, isLongNote, slapLift, slapRoll, slapStroke, vibratoOffset } from './technique'
 import { liftClearOfBody, readTorsoPoints } from './instrumentClearance'
 import { buildStrap } from './strap'
@@ -61,6 +62,7 @@ import type {
   Fingering,
   FretPosition,
   FrettingFinger,
+  LegatoState,
   HandDigit,
   SoundingNote,
   StringedInstrument,
@@ -605,6 +607,7 @@ export const createStringPlayerRig = (
   let secondsSinceOnset = Number.POSITIVE_INFINITY
   let previousProgress = 1
   let wasLongNote = false
+  let legato: LegatoState = { articulation: 'pluck' }
   const upperBodyNod = createUpperBodyNod(model, nodStyle)
   const legBounce = createLegBounce(model)
 
@@ -626,7 +629,9 @@ export const createStringPlayerRig = (
   const playFrets = (note: SoundingNote | undefined, delta: number): void => {
     fretShape.update(fingering, note, delta, {
       isDamped: isDamping(note, wasLongNote),
-      vibrato: vibratoOffset(note, secondsSinceOnset)
+      vibrato: vibratoOffset(note, secondsSinceOnset),
+      legato,
+      seconds: secondsSinceOnset
     })
     instrument.thumbPoint(fingering.anchorFret + THUMB_FRET_SLOT, thumbTarget.point)
     fretHand.place(fretShape.lead, [
@@ -649,7 +654,8 @@ export const createStringPlayerRig = (
       instrument.pluckPoint(pluckedString, target.point)
       target.point.x += PLUCK_FINGER_LANES[slot] ?? 0
       if (slot === pluckingSlot) {
-        const sweep = note ? pluckSweep(note.progress) : 1
+        // A linked note is not plucked: the finger stays where the last stroke left it.
+        const sweep = note && legato.articulation === 'pluck' ? pluckSweep(note.progress) : 1
         target.point.y += PLUCK_DEPTH * (isDamped ? 0 : sweep)
         return
       }
@@ -704,13 +710,12 @@ export const createStringPlayerRig = (
     const { accent, delta, isWaiting, isSlap, rest } = frame
     const [note] = notes
     const isOnset = note !== undefined && note.progress < previousProgress
+    const isAfterRest = previousProgress === 1
     previousProgress = note ? note.progress : 1
     if (note) wasLongNote = isLongNote(note)
     secondsSinceOnset += delta
-    if (isOnset) {
-      pluckingSlot = choosePluckSlot(pluckingSlot, secondsSinceOnset)
-      secondsSinceOnset = 0
-    }
+    const sinceLastOnset = secondsSinceOnset
+    if (isOnset) secondsSinceOnset = 0
     nodToAudio(accent, delta, rest)
     if (note) {
       fingering = fingeringForNotes(
@@ -720,6 +725,12 @@ export const createStringPlayerRig = (
         spec.hands.usesPick ? undefined : HAND_POSITIONS
       )
       pluckedString = fingering.positions[0]?.stringIndex ?? pluckedString
+    }
+    if (isOnset) {
+      // Only a fingerstyle bassist links notes: a pick or a slap strikes every one.
+      const press = spec.hands.usesPick || isSlap ? undefined : fingering.presses[0]
+      legato = nextLegato(legato, press, isAfterRest ? Number.POSITIVE_INFINITY : sinceLastOnset)
+      pluckingSlot = nextPluckSlot(legato, pluckingSlot, sinceLastOnset)
     }
     stringMaterials.forEach((material, stringIndex) =>
       material.color.setHex(

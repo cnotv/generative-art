@@ -11,6 +11,7 @@ import {
 } from './config'
 import { handPositionFor } from './fretboard'
 import { HAND_POSITIONS } from './handPositions'
+import { legatoMotion } from './legato'
 import { fretPressLift } from './plucking'
 import type {
   StringedInstrument,
@@ -52,7 +53,7 @@ export type FretHandShape = {
    * @param fingering - How the sounding notes are fretted
    * @param note - The lowest bass note sounding, if any
    * @param delta - Seconds since the last frame
-   * @param touch - Whether the hand is damping, and how far vibrato bends the string
+   * @param touch - Damping, vibrato and whether the note was linked to the last one
    */
   update: (
     fingering: Fingering,
@@ -93,7 +94,7 @@ export const createFretHandShape = (bass: StringedInstrument): FretHandShape => 
     fingering: Fingering,
     note: SoundingNote | undefined,
     delta: number,
-    { isDamped = false, vibrato = 0 }: FretTouch = {}
+    { isDamped = false, vibrato = 0, legato, seconds = 0 }: FretTouch = {}
   ): void => {
     const [leadPress] = fingering.presses
     if (leadPress && leadPress !== heldNote) {
@@ -101,10 +102,11 @@ export const createFretHandShape = (bass: StringedInstrument): FretHandShape => 
       hand = handPositionFor(heldNote, HAND_POSITIONS)
     }
     const releaseLift = note ? FRET_PRESS_LIFT * fretPressLift(note.progress) : FRET_PRESS_LIFT
+    const motion = legatoMotion(legato, note, seconds)
     // A damping hand stays on the strings instead of coming off them.
-    const pressLift = isDamped ? 0 : releaseLift
-    const fingerEase = 1 - Math.exp(-FRET_FINGER_SPEED * delta)
-    const handEase = 1 - Math.exp(-FRET_HAND_SPEED * delta)
+    const pressLift = isDamped || motion.isAttackSkipped ? 0 : releaseLift
+    const fingerEase = 1 - Math.exp(-(motion.fingerSpeed ?? FRET_FINGER_SPEED) * delta)
+    const handEase = 1 - Math.exp(-(motion.handSpeed ?? FRET_HAND_SPEED) * delta)
 
     const leadSlot = FINGER_NAMES.indexOf(hand.finger)
     // Fingers not pressing come off the strings as the note goes down and settle as it lets go.
@@ -115,7 +117,7 @@ export const createFretHandShape = (bass: StringedInstrument): FretHandShape => 
       const press = fingering.presses.find(({ finger }) => finger === target.finger)
       if (press) {
         bass.fretPoint(press, goal)
-        goal.setZ(goal.z + pressLift)
+        goal.setZ(goal.z + pressLift + motion.hammerLift)
         goal.setY(goal.y + vibrato)
       } else {
         const fret = Math.max(1, heldNote.fret + slot - leadSlot)
@@ -124,6 +126,10 @@ export const createFretHandShape = (bass: StringedInstrument): FretHandShape => 
         goal.x += Math.max(0, 1 - (heldNote.fret + slot - leadSlot)) * FRET_NUT_STEP
         goal.y -= idleLift * (FRET_IDLE_WEIGHTS[slot] ?? 1)
         if (!isDamped) goal.z += FRET_REST_LIFT
+      }
+      if (target.finger === legato?.releasedFinger) {
+        goal.y -= motion.flick
+        goal.z += motion.flick
       }
       target.point.lerp(goal, fingerEase)
       target.isResting = !press

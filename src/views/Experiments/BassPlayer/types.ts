@@ -63,7 +63,37 @@ export type FingerTarget = {
 }
 
 /** How the fretting hand touches the strings this frame. */
-export type FretTouch = { isDamped?: boolean; vibrato?: number }
+export type FretTouch = {
+  isDamped?: boolean
+  vibrato?: number
+  /** How the note was reached, when not by a pluck. */
+  legato?: LegatoState
+  /** Time since the note started. */
+  seconds?: number
+}
+
+/** How a note is started: plucked, or linked to the one before by the fretting hand alone. */
+export type Articulation = 'pluck' | 'hammer' | 'pull' | 'slide'
+
+/** What a linked note does to the fretting hand this frame. */
+export type LegatoMotion = {
+  isAttackSkipped: boolean
+  hammerLift: number
+  flick: number
+  fingerSpeed?: number
+  handSpeed?: number
+}
+
+/** A fretted note and the finger stopping it. */
+export type PressedNote = FretPosition & { finger: FrettingFinger }
+
+/** The last note started and how it was played. */
+export type LegatoState = {
+  articulation: Articulation
+  press?: PressedNote
+  /** The finger that held the note before a legato one. */
+  releasedFinger?: FrettingFinger
+}
 
 /** A point on the neck: distance from the nut as a share of the scale length, and the string. */
 export type NeckPoint = [number, number]
