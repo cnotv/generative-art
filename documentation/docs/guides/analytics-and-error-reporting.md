@@ -26,8 +26,8 @@ Docker build as build arguments.
 
 Errors from the minified bundle are unreadable in Sentry without source maps. The build
 creates them, `@sentry/vite-plugin` uploads them, and they are deleted from `dist` straight
-after, so the Caddy image ships no `.map` file. Sentry matches maps to errors by debug id, so
-no release name is needed.
+after, so the Caddy image ships no `.map` file. Sentry matches maps to errors by debug id, and
+the release name is the git sha, set on both the plugin and `Sentry.init`.
 
 Three more repository secrets drive it, and `deploy.yml` hands them to the Docker build:
 
@@ -37,8 +37,8 @@ Three more repository secrets drive it, and `deploy.yml` hands them to the Docke
 | `SENTRY_ORG`        | The organization slug in the Sentry URL                        | Build argument           |
 | `SENTRY_PROJECT`    | The project slug in the Sentry URL                             | Build argument           |
 
-The token is a build secret rather than an argument, so it never lands in an image layer. A
-build without it, such as a local run or a pull request, uploads nothing and prints a warning.
+They are build secrets rather than arguments, so none lands in an image layer. A
+build missing any of them, such as a local run or a pull request, uploads nothing and prints a warning.
 
 ## Which site reports what
 

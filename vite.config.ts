@@ -51,17 +51,21 @@ const packageAliases = Object.fromEntries(
 const useHttps = process.env.VITE_HTTPS === '1'
 
 // Maps are uploaded and then removed from dist, so the served site never exposes them.
-// Without a token the build still works: nothing is uploaded and a warning says why.
-const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN
-if (!sentryAuthToken) {
-  console.warn('SENTRY_AUTH_TOKEN is not set: source maps are not uploaded to Sentry')
+// Without all three values the build still works: nothing is uploaded and a warning says why.
+const { SENTRY_AUTH_TOKEN, SENTRY_ORG, SENTRY_PROJECT, VITE_SENTRY_RELEASE } = process.env
+const canUploadSourceMaps = Boolean(SENTRY_AUTH_TOKEN && SENTRY_ORG && SENTRY_PROJECT)
+if (!canUploadSourceMaps) {
+  console.warn(
+    'SENTRY_AUTH_TOKEN, SENTRY_ORG or SENTRY_PROJECT is not set: source maps are not uploaded to Sentry'
+  )
 }
-const sentryUploadPlugins = sentryAuthToken
+const sentryUploadPlugins = canUploadSourceMaps
   ? [
       sentryVitePlugin({
-        authToken: sentryAuthToken,
-        org: process.env.SENTRY_ORG,
-        project: process.env.SENTRY_PROJECT,
+        authToken: SENTRY_AUTH_TOKEN,
+        org: SENTRY_ORG,
+        project: SENTRY_PROJECT,
+        release: { name: VITE_SENTRY_RELEASE },
         sourcemaps: { filesToDeleteAfterUpload: ['./dist/**/*.map'] }
       })
     ]

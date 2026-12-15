@@ -21,6 +21,7 @@ Sentry.init({
   app,
   dsn: import.meta.env.VITE_SENTRY_DSN,
   environment: import.meta.env.MODE,
+  release: import.meta.env.VITE_SENTRY_RELEASE,
   // IP addresses and cookies are personal data under the GDPR; errors are useful without them
   sendDefaultPii: false
 })
