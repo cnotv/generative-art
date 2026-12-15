@@ -13,7 +13,8 @@ const articulationBetween = (previous: PressedNote, next: PressedNote): Articula
   const frets = next.fret - previous.fret
   if (next.stringIndex !== previous.stringIndex || frets === 0) return 'pluck'
   if (Math.abs(frets) > LEGATO_MAX_FRETS) return 'pluck'
-  if (next.finger === previous.finger) return 'slide'
+  const isFingerKept = next.finger === previous.finger
+  if (isFingerKept && next.fret > 0 && previous.fret > 0) return 'slide'
   return frets > 0 ? 'hammer' : 'pull'
 }
 
@@ -22,8 +23,8 @@ const articulationBetween = (previous: PressedNote, next: PressedNote): Articula
  * it without plucking: hammered on, pulled off or slid to. The songs mark no articulation, so
  * this is read off the fingering, and never twice running.
  * @param previous - The last note and how it was played
- * @param press - The new note's fretting finger and place, undefined for an open string
- * @param secondsSincePrevious - Time between the two onsets, infinite after a rest
+ * @param press - The new note's place and fretting finger
+ * @param secondsSincePrevious - Time between the two onsets
  * @returns The new note and how it is played
  */
 export const nextLegato = (

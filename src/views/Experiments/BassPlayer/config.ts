@@ -591,7 +591,7 @@ export const SLAP_TOWARD_NECK = 0.05
 /** How quickly the fretting hand slides to a new fret, per second. */
 export const FRET_HAND_SPEED = 14
 /** A note this soon after the last, in seconds, may be linked to it without plucking. */
-export const LEGATO_SECONDS = 0.35
+export const LEGATO_SECONDS = 0.55
 /** The furthest two linked notes can be apart, in frets. */
 export const LEGATO_MAX_FRETS = 4
 /** A hammering finger winds up and lands in this long, this high off its string. */

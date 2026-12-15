@@ -710,7 +710,6 @@ export const createStringPlayerRig = (
     const { accent, delta, isWaiting, isSlap, rest } = frame
     const [note] = notes
     const isOnset = note !== undefined && note.progress < previousProgress
-    const isAfterRest = previousProgress === 1
     previousProgress = note ? note.progress : 1
     if (note) wasLongNote = isLongNote(note)
     secondsSinceOnset += delta
@@ -728,8 +727,9 @@ export const createStringPlayerRig = (
     }
     if (isOnset) {
       // Only a fingerstyle bassist links notes: a pick or a slap strikes every one.
-      const press = spec.hands.usesPick || isSlap ? undefined : fingering.presses[0]
-      legato = nextLegato(legato, press, isAfterRest ? Number.POSITIVE_INFINITY : sinceLastOnset)
+      const press =
+        spec.hands.usesPick || isSlap ? undefined : (fingering.presses[0] ?? fingering.positions[0])
+      legato = nextLegato(legato, press, sinceLastOnset)
       pluckingSlot = nextPluckSlot(legato, pluckingSlot, sinceLastOnset)
     }
     stringMaterials.forEach((material, stringIndex) =>

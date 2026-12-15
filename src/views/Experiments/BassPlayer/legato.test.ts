@@ -7,6 +7,7 @@ const press = (fret: number, finger: PressedNote['finger'], stringIndex = 1): Pr
   fret,
   finger
 })
+const open = (stringIndex = 1): PressedNote => ({ stringIndex, fret: 0 })
 const after = (previous: PressedNote): LegatoState => ({ articulation: 'pluck', press: previous })
 
 describe('nextLegato', () => {
@@ -16,7 +17,10 @@ describe('nextLegato', () => {
     ['another fret under the same finger', press(3, 'Index'), press(5, 'Index'), 'slide'],
     ['the same fret again', press(3, 'Index'), press(3, 'Index'), 'pluck'],
     ['a note on another string', press(3, 'Index'), press(5, 'Ring', 2), 'pluck'],
-    ['a jump beyond the hand', press(1, 'Index'), press(9, 'Ring'), 'pluck']
+    ['a jump beyond the hand', press(1, 'Index'), press(9, 'Ring'), 'pluck'],
+    ['a fret after its open string', open(), press(3, 'Ring'), 'hammer'],
+    ['an open string after its fret', press(3, 'Ring'), open(), 'pull'],
+    ['the same open string again', open(), open(), 'pluck']
   ])('plays %s as %s', (_, previous, next, articulation) => {
     expect(nextLegato(after(previous), next, 0.2).articulation).toBe(articulation)
   })
@@ -33,13 +37,6 @@ describe('nextLegato', () => {
 
   it('remembers the finger a pull off leaves', () => {
     expect(nextLegato(after(press(5, 'Ring')), press(3, 'Index'), 0.2).releasedFinger).toBe('Ring')
-  })
-
-  it('plucks an open string and whatever follows it', () => {
-    const open = nextLegato(after(press(3, 'Index')), undefined, 0.2)
-
-    expect(open.articulation).toBe('pluck')
-    expect(nextLegato(open, press(5, 'Ring'), 0.2).articulation).toBe('pluck')
   })
 })
 

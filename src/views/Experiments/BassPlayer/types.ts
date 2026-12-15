@@ -84,8 +84,8 @@ export type LegatoMotion = {
   handSpeed?: number
 }
 
-/** A fretted note and the finger stopping it. */
-export type PressedNote = FretPosition & { finger: FrettingFinger }
+/** A note on the neck and the finger stopping it, none for an open string. */
+export type PressedNote = FretPosition & { finger?: FrettingFinger }
 
 /** The last note started and how it was played. */
 export type LegatoState = {
