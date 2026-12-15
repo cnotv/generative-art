@@ -3,8 +3,10 @@ services:
     image: ghcr.io/cnotv/generative-art:latest
     environment:
       NODE_ENV: production
+    # Published on every interface: the reverse proxy runs on another machine, so a loopback
+    # bind (127.0.0.1) makes the site unreachable (502). Block the port at the cloud firewall.
     ports:
-      - 127.0.0.1:3000:3000
+      - 3000:3000
 
   # Built on the host from the sources deployed alongside this file — no registry involved.
   multiplayer-server:

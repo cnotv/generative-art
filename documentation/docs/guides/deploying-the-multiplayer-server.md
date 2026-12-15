@@ -107,8 +107,9 @@ published port and `PORT` must match — the container maps `3001:3001`, not `30
 
 ## Published port
 
-The website port is bound to `127.0.0.1` because only the reverse proxy on the host reaches it.
-The multiplayer server's `3001` is deliberately still published on every interface: the client
+The website's `3000` is published on every interface because the reverse proxy runs on another
+machine and cannot reach a loopback only port; restrict it to the proxy at the cloud firewall.
+The multiplayer server's `3001` is also published on every interface: the client
 takes a server URL as a parameter and the server answers any origin (`cors: { origin: '*' }`), so
 a browser may connect to it directly. Binding it to `127.0.0.1:3001` needs a proxy route with
 WebSocket upgrade first. Check `ss -tnp | grep ':3001'` and `docker compose logs
