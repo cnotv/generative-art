@@ -71,7 +71,7 @@ jobs:
       # travels with the compose file. Dockerfile.server only reads packages/multiplayer-server,
       # so these three paths are the whole context.
       - name: Copy compose file and multiplayer server sources to server
-        uses: appleboy/scp-action@master
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
         with:
           host: ${{ secrets.HETZNER_HOST }}
           username: ${{ secrets.HETZNER_USERNAME }}
@@ -81,12 +81,16 @@ jobs:
           target: ${{ secrets.HETZNER_TARGET_DIR }}
 
       - name: Deploy via SSH
-        uses: appleboy/ssh-action@master
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
         with:
           host: ${{ secrets.HETZNER_HOST }}
           username: ${{ secrets.HETZNER_USERNAME }}
           key: ${{ secrets.HETZNER_SSH_KEY }}
           port: ${{ secrets.HETZNER_PORT || '22' }}
+          envs: GITHUB_TOKEN,GITHUB_ACTOR
           script: |
             # Without this a failed compose build still reports success, and the website
             # keeps running its old container behind a green deploy
@@ -96,7 +100,7 @@ jobs:
             cd ${{ secrets.HETZNER_TARGET_DIR }}
             
             # Log into registry on the server (if repo is private)
-            echo ${{ secrets.GITHUB_TOKEN }} | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+            echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
             
             # Pull the website image; the multiplayer server has no registry copy to pull
             docker compose pull website

@@ -43,7 +43,7 @@ const run = () => {
     const outDirectory = join(DIST, path)
     mkdirSync(outDirectory, { recursive: true })
     writeFileSync(join(outDirectory, 'index.html'), html)
-    // vite preview (production) resolves /route to route.html only, never route/index.html
+    // Netlify and Caddy both find route/index.html; the sibling file is kept for servers that look for route.html only
     writeFileSync(`${outDirectory}.html`, html)
     process.stdout.write(`  ✓ ${path}\n`)
   })

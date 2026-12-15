@@ -1,0 +1,35 @@
+{
+  auto_https off
+  admin off
+}
+
+:3000 {
+  root * /srv
+  encode zstd gzip
+
+  header {
+    X-Content-Type-Options nosniff
+    Referrer-Policy strict-origin-when-cross-origin
+  }
+
+  # Vite hashes every file name under /assets, so a hit never changes. Only a file that exists
+  # gets the long cache, so a 404 is never remembered by a browser or a CDN.
+  @hashedAsset {
+    path /assets/*
+    file
+  }
+  header @hashedAsset Cache-Control "public, max-age=31536000, immutable"
+
+  # A missing asset must be a 404: answering with the app shell would cache HTML as a script.
+  handle /assets/* {
+    file_server
+  }
+
+  # scripts/generate-route-html.mjs writes both route/index.html and route.html. Anything else
+  # gets the app shell, as vite preview did.
+  handle {
+    header Cache-Control no-cache
+    try_files {path} {path}/index.html {path}.html /index.html
+    file_server
+  }
+}

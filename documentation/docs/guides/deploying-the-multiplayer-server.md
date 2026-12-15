@@ -105,6 +105,15 @@ PORT=3000 pnpm --filter @webgamekit/multiplayer-server start
 Compose sets `PORT: 3001` so the server does not collide with the website on 3000. The
 published port and `PORT` must match — the container maps `3001:3001`, not `3001:3000`.
 
+## Published port
+
+The website port is bound to `127.0.0.1` because only the reverse proxy on the host reaches it.
+The multiplayer server's `3001` is deliberately still published on every interface: the client
+takes a server URL as a parameter and the server answers any origin (`cors: { origin: '*' }`), so
+a browser may connect to it directly. Binding it to `127.0.0.1:3001` needs a proxy route with
+WebSocket upgrade first. Check `ss -tnp | grep ':3001'` and `docker compose logs
+multiplayer-server` on the host to see who connects before changing it.
+
 ## Operational notes
 
 - The container runs as the unprivileged `node` user.
