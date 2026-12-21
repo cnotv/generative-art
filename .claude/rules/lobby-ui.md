@@ -84,7 +84,7 @@ Every one is a transparent overlay, never a solid panel. Reference: `MarbleMadne
    every non-modal `useMenuNavigation` handler behind it. Dialog-specific bindings register
    their own `useMenuNavigation(handler, undefined, { modal: true })`. Never leave background
    handlers live behind an open dialog, and never hand-build a dialog-local focus system.
-   Background: `documentation/docs/guides/lobbyui-dialog-focus.md`.
+   Background: [`guides/lobbyui-dialog-focus.md`](https://github.com/cnotv/games-lobby/blob/main/documentation/docs/guides/lobbyui-dialog-focus.md) in games-lobby.
 
 ## Game structure
 
@@ -109,4 +109,4 @@ wrapper. Rules live in their own template-only `<GameName>Rules.vue` next to the
 inlined in the view. Multiplayer views use a two-column grid with `grid-area: main` and
 `grid-area: sidebar`, collapsing the sidebar behind `GameTabBar` at 720px.
 
-Walkthrough: `documentation/docs/guides/adding-game-to-lobby.md`.
+Walkthrough: [`guides/adding-game-to-lobby.md`](https://github.com/cnotv/games-lobby/blob/main/documentation/docs/guides/adding-game-to-lobby.md) in games-lobby.

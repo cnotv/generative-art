@@ -30,7 +30,7 @@ claim needs tracing.
 
 One line each: what physically happens, how big it is, how far away, and what it must not sound
 like. The "must not" list prevents more mistakes than the rest; the Rock Runner journey
-(`documentation/docs/journey/rock-runner-sound.md`) is the model, including what its rejected
+([`journey/rock-runner-sound.md`](https://github.com/cnotv/games-lobby/blob/main/documentation/docs/journey/rock-runner-sound.md) in games-lobby) is the model, including what its rejected
 versions sounded like.
 
 ## 2. Split it into layers
