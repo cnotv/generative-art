@@ -2,6 +2,7 @@
 import { ref, computed, nextTick, onUnmounted } from 'vue'
 import ConverterWorker from './imageConverter.worker?worker'
 import DropZone from '@/components/DropZone.vue'
+import { formatBytes } from '@/utils/formatBytes'
 import { isHeicBuffer } from './heic'
 import {
   FORMAT_OPTIONS,
@@ -49,12 +50,6 @@ const isLossy = computed(() => selectedFormatOption.value.lossy)
 const doneCount = computed(() => files.value.filter((f) => f.status === 'done').length)
 
 const worker = new ConverterWorker()
-
-const formatBytes = (bytes: number): string => {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
-}
 
 const savings = (entry: FileEntry): string => {
   if (!entry.convertedSize) return ''
