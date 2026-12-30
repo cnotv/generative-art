@@ -37,7 +37,7 @@
 
           <!-- Time display -->
           <span class="time-display">
-            {{ formatTime(currentTime) }} / {{ formatTime(duration) }}
+            {{ formatClock(currentTime) }} / {{ formatClock(duration) }}
           </span>
 
           <!-- Volume control -->
@@ -75,6 +75,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatClock } from '@/utils/formatClock'
 import { ref, onMounted, watch } from 'vue'
 
 interface Properties {
@@ -162,14 +163,6 @@ const updateVolume = () => {
     isMuted.value = false
     audioElement.value.muted = false
   }
-}
-
-const formatTime = (seconds: number): string => {
-  if (isNaN(seconds)) return '0:00'
-
-  const minutes = Math.floor(seconds / 60)
-  const remainingSeconds = Math.floor(seconds % 60)
-  return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`
 }
 
 const handleEnded = () => {
