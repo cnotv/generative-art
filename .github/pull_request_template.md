@@ -1,8 +1,8 @@
 Closes #
 
 **Preview:** <!-- Full deploy-preview URL, including the route to the view being changed,
-e.g. https://deploy-preview-<pr-number>--cnotv-generative-art.netlify.app/tools/RigAnimator.
-Filled in once `deploy/netlify` succeeds — see the open-pr procedure. -->
+e.g. https://generative-art-pr-<pr-number>.preview.cnotv.xyz/tools/RigAnimator.
+Filled in once the `Preview` check succeeds — see the open-pr procedure. -->
 
 ## In short
 

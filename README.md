@@ -4,15 +4,15 @@ A monorepo containing **WebGameKit** - a framework-agnostic toolkit for creating
 
 ## Performance
 
-Scores measured by [Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci) against the live site after each deploy to GitHub Pages.
+Scores measured by [Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci) against the live site after each deploy.
 
-[![Performance](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cnotv/generative-art/badges/badges/lighthouse-performance.json)](https://cnotv-generative-art.netlify.app/)
-[![Accessibility](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cnotv/generative-art/badges/badges/lighthouse-accessibility.json)](https://cnotv-generative-art.netlify.app/)
-[![Best Practices](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cnotv/generative-art/badges/badges/lighthouse-best-practices.json)](https://cnotv-generative-art.netlify.app/)
-[![SEO](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cnotv/generative-art/badges/badges/lighthouse-seo.json)](https://cnotv-generative-art.netlify.app/)
-[![LCP](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cnotv/generative-art/badges/badges/lighthouse-lcp.json)](https://cnotv-generative-art.netlify.app/)
-[![CLS](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cnotv/generative-art/badges/badges/lighthouse-cls.json)](https://cnotv-generative-art.netlify.app/)
-[![TBT](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cnotv/generative-art/badges/badges/lighthouse-tbt.json)](https://cnotv-generative-art.netlify.app/)
+[![Performance](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cnotv/generative-art/badges/badges/lighthouse-performance.json)](https://lab.cnotv.xyz/)
+[![Accessibility](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cnotv/generative-art/badges/badges/lighthouse-accessibility.json)](https://lab.cnotv.xyz/)
+[![Best Practices](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cnotv/generative-art/badges/badges/lighthouse-best-practices.json)](https://lab.cnotv.xyz/)
+[![SEO](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cnotv/generative-art/badges/badges/lighthouse-seo.json)](https://lab.cnotv.xyz/)
+[![LCP](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cnotv/generative-art/badges/badges/lighthouse-lcp.json)](https://lab.cnotv.xyz/)
+[![CLS](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cnotv/generative-art/badges/badges/lighthouse-cls.json)](https://lab.cnotv.xyz/)
+[![TBT](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cnotv/generative-art/badges/badges/lighthouse-tbt.json)](https://lab.cnotv.xyz/)
 
 ## 🎮 Live Demo
 
