@@ -1,6 +1,6 @@
 services:
   website:
-    image: ghcr.io/cnotv/generative-art:latest
+    image: ghcr.io/cnotv/generative-art:${IMAGE_TAG:-latest}
     environment:
       NODE_ENV: production
     # Published on every interface: the reverse proxy runs on another machine, so a loopback
@@ -8,12 +8,12 @@ services:
     ports:
       - 3000:3000
 
-  # Built on the host from the sources deployed alongside this file — no registry involved.
+  # The deploy builds this image beside the website's; `docker compose build` makes it locally.
   multiplayer-server:
     build:
       context: .
       dockerfile: Dockerfile.server
-    image: generative-art-multiplayer-server:latest
+    image: ghcr.io/cnotv/generative-art:${IMAGE_TAG:-latest}-server
     environment:
       NODE_ENV: production
       PORT: 3001
