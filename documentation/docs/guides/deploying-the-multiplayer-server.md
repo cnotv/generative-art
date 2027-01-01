@@ -56,8 +56,8 @@ recreates any container, so the website keeps its old version. Without `set -e` 
 reported success. `Dockerfile.server` installs with `--legacy-peer-deps` because the npm in its
 Node image crashes resolving vitest's optional browser peers.
 
-The workflow needs the usual secrets: `HETZNER_HOST`, `HETZNER_USERNAME`, `HETZNER_SSH_KEY`,
-`HETZNER_PORT` (optional, defaults to 22) and `HETZNER_TARGET_DIR`.
+The workflow needs the usual secrets: `DEPLOY_HOST`, `DEPLOY_USERNAME`, `DEPLOY_SSH_KEY`,
+`DEPLOY_PORT` (optional, defaults to 22) and `DEPLOY_DIRECTORY`.
 
 ## Manual deployment
 

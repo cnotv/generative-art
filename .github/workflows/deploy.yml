@@ -78,12 +78,12 @@ jobs:
       - name: Copy compose file and multiplayer server sources to server
         uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
         with:
-          host: ${{ secrets.HETZNER_HOST }}
-          username: ${{ secrets.HETZNER_USERNAME }}
-          key: ${{ secrets.HETZNER_SSH_KEY }}
-          port: ${{ secrets.HETZNER_PORT || '22' }}
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USERNAME }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT || '22' }}
           source: "docker-compose.yml,Dockerfile.server,packages/multiplayer-server"
-          target: ${{ secrets.HETZNER_TARGET_DIR }}
+          target: ${{ secrets.DEPLOY_DIRECTORY }}
 
       - name: Deploy via SSH
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
@@ -91,10 +91,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_ACTOR: ${{ github.actor }}
         with:
-          host: ${{ secrets.HETZNER_HOST }}
-          username: ${{ secrets.HETZNER_USERNAME }}
-          key: ${{ secrets.HETZNER_SSH_KEY }}
-          port: ${{ secrets.HETZNER_PORT || '22' }}
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USERNAME }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT || '22' }}
           envs: GITHUB_TOKEN,GITHUB_ACTOR
           script: |
             # Without this a failed compose build still reports success, and the website
@@ -102,7 +102,7 @@ jobs:
             set -e
 
             # Navigate to where your docker-compose.yml is located
-            cd ${{ secrets.HETZNER_TARGET_DIR }}
+            cd ${{ secrets.DEPLOY_DIRECTORY }}
             
             # Log into registry on the server (if repo is private)
             echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
